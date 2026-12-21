@@ -121,5 +121,15 @@
     "webpack-bundle-analyzer": "^4.8.0",
     "webpack-cli": "^4.10.0",
     "webpack-node-externals": "^3.0.0"
+  },
+  "overrides": {
+    "@puppeteer/browsers": "^3.3.3",
+    "basic-ftp": "^6.2.6",
+    "css-what": "^8.1.0",
+    "glob@>=9": "^15.0.9",
+    "minimatch@>=7": "^11.0.20",
+    "flat-cache": {
+      "rimraf": "^6.1.6"
+    }
   }
 }
