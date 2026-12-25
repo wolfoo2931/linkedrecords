@@ -318,7 +318,7 @@ await nemo.Fact.createAll([[manniId, '$isMemberOf', teamId]]); // Now works
 The `$` prefix is reserved for system predicates:
 
 ```typescript
-// This fact will be silently ignored
+// The server rejects this fact and createAll() throws an error
 await lr.Fact.createAll([
   [docId, '$myCustomPredicate', 'value'],
 ]);
@@ -373,9 +373,40 @@ await teamMember.Fact.createAll([
 
 This means that for creating custom predicates, users with `$canAccess` through group membership effectively have `$canRefine` and `$canReferTo` permissions on those records.
 
-## Verifying Fact Creation
+## Handling Rejected Facts
 
-Since unauthorized fact creations are silently ignored, check the return value:
+`Fact.createAll()` saves either all facts in the call or none of them. If the user
+is not allowed to create one of the facts, the server answers with HTTP 403, saves
+nothing, and `createAll()` throws an error:
+
+```typescript
+try {
+  await lr.Fact.createAll([
+    [userId, '$isMemberOf', teamId],
+  ]);
+} catch (error) {
+  // "User is not allowed to perform operation"
+  console.log('Could not add the user to the team', error);
+}
+```
+
+The same check applies when you create a record together with facts. If one of the
+facts is rejected, the record is not created either.
+
+### Handling Authorization Errors in One Place
+
+To handle all authorization errors in one place, for example to show a message to
+the user, set a handler:
+
+```typescript
+lr.setAuthorizationErrorHandler(() => {
+  showMessage('You are not allowed to do this.');
+});
+```
+
+With a handler, `createAll()` no longer throws when a fact is rejected. It returns
+an empty array instead, so check the result if the code after it depends on the
+facts:
 
 ```typescript
 const created = await lr.Fact.createAll([
@@ -383,6 +414,6 @@ const created = await lr.Fact.createAll([
 ]);
 
 if (created.length === 0) {
-  console.log('Not authorized to add user to team');
+  return; // the handler has already informed the user
 }
 ```

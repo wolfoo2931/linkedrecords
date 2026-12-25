@@ -9,18 +9,10 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 Fact creation is **all-or-nothing per request**: if any fact in a
 `Fact.createAll()` batch is not authorized, the server rejects the whole
-batch with `403` and the SDK resolves to an **empty array** instead of
-throwing. Always check the return value:
-
-```typescript
-const created = await lr.Fact.createAll([
-  [userId, '$isMemberOf', teamId],
-]);
-
-if (created.length === 0) {
-  // Nothing was saved - a fact in the batch was not authorized
-}
-```
+batch with `403`. By default, `createAll()` then throws the error
+`User is not allowed to perform operation`. If your app sets its own handler with
+`setAuthorizationErrorHandler`, `createAll()` returns an **empty array** instead.
+See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 
 The most common causes:
 

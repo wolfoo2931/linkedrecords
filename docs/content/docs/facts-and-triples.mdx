@@ -66,9 +66,9 @@ await lr.Fact.createAll([
 ```
 
 <Callout type="info">
-`Fact.createAll()` returns an array of the facts that were successfully created.
-If a fact creation fails due to authorization, it will be silently excluded from
-the result. Always check the return value if you need to confirm fact creation.
+`Fact.createAll()` saves either all facts in the call or none of them. If the user
+is not allowed to create one of the facts, the server rejects the whole batch and
+`createAll()` throws an error. See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 </Callout>
 
 ## Querying Facts

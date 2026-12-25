@@ -179,13 +179,11 @@ async function shareDocument(lr, documentId: string, email: string, readOnly: bo
 
   // Grant appropriate permission
   const predicate = readOnly ? '$canRead' : '$canAccess';
-  const created = await lr.Fact.createAll([
+
+  // Throws an error if the current user may not share this document
+  await lr.Fact.createAll([
     [userId, predicate, documentId],
   ]);
-
-  if (created.length === 0) {
-    throw new Error('Not authorized to share this document');
-  }
 
   return true;
 }
@@ -204,13 +202,11 @@ async function inviteToTeam(lr, teamId: string, email: string, asHost: boolean =
   }
 
   const predicate = asHost ? '$isHostOf' : '$isMemberOf';
-  const created = await lr.Fact.createAll([
+
+  // Throws an error if the current user may not add users to this team
+  await lr.Fact.createAll([
     [userId, predicate, teamId],
   ]);
-
-  if (created.length === 0) {
-    throw new Error('Not authorized to add users to this team');
-  }
 }
 ```
 
@@ -258,15 +254,17 @@ if (!userId) {
 ### Verify Authorization
 
 ```typescript
-const created = await lr.Fact.createAll([
-  [userId, '$canRead', documentId],
-]);
-
-if (created.length === 0) {
-  // You don't have permission to share this document
-  console.log('Sharing failed - not authorized');
+try {
+  await lr.Fact.createAll([
+    [userId, '$canRead', documentId],
+  ]);
+} catch (error) {
+  // For example, you don't have permission to share this document
+  console.log('Sharing failed', error);
 }
 ```
+
+See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 
 ### Removing All Access
 

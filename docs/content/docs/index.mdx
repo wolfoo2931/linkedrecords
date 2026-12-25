@@ -24,6 +24,12 @@ LinkedRecords makes all of this possible. It's not just another BaaS - it's a fu
 
 LinkedRecords is a Backend-as-a-Service that you can connect to directly from your single-page application - no backend code required. Think of it as a database you can call directly from your React app, with authorization built in and real-time collaboration out of the box.
 
+When application developers need to store something, they first have to decide where it goes: which database table, MongoDB collection, storage bucket, or directory. That place then determines a lot: what the data means, how it is found again, and often who may access it.
+
+In LinkedRecords, a data record doesn't go into any particular place. You just create it, whether it is a JSON document, a long text, or a file. What would otherwise follow from its location is stated explicitly, as *facts* about the record: "this record is an invoice", "it belongs to this project", "the accounting team can read it". To find the record again, you ask for records that match certain facts, for example all invoices that belong to this project.
+
+Because facts are not tied to a location, a record can have many of them, and you can add more later. Sharing an invoice with another team means adding a fact. Nothing has to be moved, copied, or migrated.
+
 ```tsx
 // Query data with facts - updates automatically when anything changes
 const todos = useKeyValueRecords([['$it', 'isA', 'Todo']]);

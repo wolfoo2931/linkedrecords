@@ -78,8 +78,8 @@ await host1.Fact.createAll([
 // But members cannot invite others
 const member2Id = await member1.getUserIdByEmail('member2@example.com');
 await member1.Fact.createAll([
-  [member2Id, '$isMemberOf', team.id],  // This will fail silently
-]);
+  [member2Id, '$isMemberOf', team.id],
+]); // Throws an error
 ```
 
 ## Self-Invitation Prevention
@@ -290,7 +290,7 @@ if (canViewMembers) {
 // Wrong: Member trying to invite
 await member.Fact.createAll([
   [newUserId, '$isMemberOf', teamId],
-]); // Silently fails
+]); // Throws an error
 
 // Right: Host or creator must invite
 await host.Fact.createAll([
@@ -298,17 +298,19 @@ await host.Fact.createAll([
 ]); // Works
 ```
 
-### 2. Verifying Fact Creation
+### 2. Handling Rejected Facts
 
 ```typescript
-const created = await lr.Fact.createAll([
-  [userId, '$isMemberOf', teamId],
-]);
-
-if (created.length === 0) {
-  throw new Error('Not authorized to add user to team');
+try {
+  await lr.Fact.createAll([
+    [userId, '$isMemberOf', teamId],
+  ]);
+} catch (error) {
+  console.log('Could not add the user to the team', error);
 }
 ```
+
+See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 
 ### 3. Host vs Member Access
 

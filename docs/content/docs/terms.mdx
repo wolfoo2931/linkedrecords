@@ -26,7 +26,7 @@ await lr.Fact.createAll([
 
 <Callout type="warn">
 **Critical:** You MUST declare a term before using it as an object in any fact.
-If you skip this step, the fact creation will fail silently.
+If you skip this step, the server rejects the fact and `createAll()` throws an error.
 </Callout>
 
 ## Using Declared Terms
