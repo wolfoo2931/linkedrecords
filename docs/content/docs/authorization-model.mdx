@@ -194,23 +194,62 @@ await lr.Fact.createAll([
 |-----------|----------------|
 | `$isATermFor` | Anyone (terms are public domain). If a term already exists it will not be created again. |
 | `$isAccountableFor` | Auto-created for creator; can transfer to a group you're a member of (not to users directly) |
-| `$isMemberOf` | Creator/accountable of the group, or anyone with `$isHostOf` on the group |
-| `$isHostOf` | Creator/accountable of the group, or anyone with `$isHostOf` on the group |
-| `$canRead` | Anyone accountable for the object, or hosts of groups with `$canAccess` to the object |
-| `$canAccess` | Anyone accountable for the object, or hosts of groups with `$canAccess` to the object |
-| `$canRefine` | Anyone accountable for the object, or hosts of groups with `$canAccess` to the object |
-| `$canReferTo` | Anyone accountable for the object, or hosts of groups with `$canAccess` to the object |
-| Custom predicates | Anyone with `$canRefine` on subject AND `$canReferTo` on object (includes group members with `$canAccess`) |
+| `$isMemberOf` with a user as subject | Anyone accountable for the group, or a host of it |
+| `$isMemberOf` with a record as subject | Anyone accountable for the record, or a host of it. The user also needs permission to use the group as an object, for example through `$canReferTo`. |
+| `$isHostOf` | Anyone accountable for the group, or a host of it |
+| `$canRead` | Anyone accountable for the record, or a host of it |
+| `$canAccess` | Anyone accountable for the record, or a host of it |
+| `$canRefine` | Anyone accountable for the record, or a host of it |
+| `$canReferTo` | Anyone accountable for the record, or a host of it |
+| Custom predicates | Anyone who may use the subject as a subject (for example through `$canRefine`) and the object as an object (for example through `$canReferTo` or `$canAccess`) |
 
-All the above relations are not transitive.
+To grant access to a group instead of a user, as in `[teamId, '$canRead', recordId]`,
+the user must also be a member of the group, a host of it, accountable for it, or
+have `$canRefine` on it.
+
+A user can also be accountable for a record, or a host of it, through a group. If an
+organization is accountable for a document, every member of the organization can share
+that document. The same applies to records that were added to a group: anyone
+accountable for the group, or a host of it, can share the records in it.
+
+When a record is created together with facts, these checks do not apply to the new
+record, because the user who creates it is accountable for it.
+
+### Permissions Are Not Transitive
+
+None of the relations above is transitive. For example, adding a record to a team
+shares the record with the team, but it does not give the user who added the record
+access to the team:
+
+```typescript
+// Alice may use the team as an object, but she is not a member of it
+await teamCreator.Fact.createAll([
+  [aliceId, '$canReferTo', teamId],
+]);
+
+// Alice adds her document to the team. Members of the team can now
+// read and write the document.
+await alice.Fact.createAll([
+  [aliceDocId, '$isMemberOf', teamId],
+]);
+
+// Alice still cannot read the team record or other records of the team.
+```
+
+For the same reason, making team A a member of team B does not give the members of
+team A access to the records of team B. Grant the access to each team directly.
 
 ### Who Can Delete Facts?
 
-Generally, you can delete facts you created or have appropriate authorization over:
+Deleting a fact requires the same permission as creating it. For example, anyone
+accountable for a record, or a host of it, can delete the facts that grant access to
+it. The exceptions and special cases are:
 
-- Term facts can only be deleted by their creator
-- Membership facts can be deleted by hosts or the member themselves
-- Permission facts can be deleted by the accountable party
+- Term facts can only be deleted by the user who created them
+- Accountability facts cannot be deleted, only
+  [transferred](#accountability-transfer-rules)
+- Members cannot remove themselves from a group. Only someone accountable for the
+  group, or a host of it, can remove a member
 
 ## Practical Examples
 
@@ -297,6 +336,19 @@ await teamCreator.Fact.createAll([
 ]);
 ```
 
+Creating a group and granting it access does not work either. Nemo is neither
+accountable for the document nor a host of it, so the server rejects the fact, even
+if Nemo has `$canAccess` to the document:
+
+```typescript
+const ownGroup = await nemo.Record.createKeyValue({ name: 'My Group' });
+
+// This will fail
+await nemo.Fact.createAll([
+  [ownGroup.id, '$canRefine', documentId],
+]);
+```
+
 ### Members Cannot Invite Others (Only Hosts)
 
 Being a member doesn't grant invitation rights:
@@ -318,7 +370,7 @@ await nemo.Fact.createAll([[manniId, '$isMemberOf', teamId]]); // Now works
 The `$` prefix is reserved for system predicates:
 
 ```typescript
-// This fact will be silently ignored
+// The server rejects this fact and createAll() throws an error
 await lr.Fact.createAll([
   [docId, '$myCustomPredicate', 'value'],
 ]);
@@ -353,29 +405,76 @@ await lr.Fact.createAll([[otherUserId, '$isAccountableFor', doc.id]]);
 
 ### Derived Permissions from Group Membership
 
-When a group has `$canAccess` to a record, members of that group inherit implicit permissions:
+When a group has `$canAccess` to a record, members of that group can:
 
-- **Read and write access** to the record's payload
-- **Implicit `$canRefine`** - can use the record as subject in custom facts (if group has `$canRefine`)
-- **Implicit `$canReferTo`** - can use the record as object in custom facts (if group has `$canReferTo`)
+- **Read and write** the record's payload
+- **Use the record as an object** in custom facts
+
+`$canAccess` does not allow them to use the record as a subject. For that, the group
+also needs `$canRefine`. Members who only have `$canAccess` cannot share the record
+with others.
 
 ```typescript
+// 'Active' has to be declared as a term before it can be used in a fact
+await lr.Fact.createAll([
+  ['Active', '$isATermFor', 'Marks a project as active'],
+]);
+
 // Team has $canAccess to the project
 await lr.Fact.createAll([[teamId, '$canAccess', projectId]]);
 
-// Team member can now create custom facts using the project
-// (because $canAccess implies ability to refine and refer)
+// The team member can use the project as an object. taskId is a record
+// the team member created.
 await teamMember.Fact.createAll([
-  [projectId, 'status', 'active'],  // Works - can use projectId as subject
-  [taskId, 'belongsTo', projectId], // Works - can use projectId as object
+  [taskId, 'belongsTo', projectId],
+]);
+
+// This fails - $canAccess does not allow using the project as a subject
+await teamMember.Fact.createAll([
+  [projectId, 'stateIs', 'Active'],
+]);
+
+// It works after the team also gets $canRefine
+await lr.Fact.createAll([[teamId, '$canRefine', projectId]]);
+await teamMember.Fact.createAll([
+  [projectId, 'stateIs', 'Active'],
 ]);
 ```
 
-This means that for creating custom predicates, users with `$canAccess` through group membership effectively have `$canRefine` and `$canReferTo` permissions on those records.
+## Handling Rejected Facts
 
-## Verifying Fact Creation
+`Fact.createAll()` saves either all facts in the call or none of them. If the user
+is not allowed to create one of the facts, the server answers with HTTP 403, saves
+nothing, and `createAll()` throws an error:
 
-Since unauthorized fact creations are silently ignored, check the return value:
+```typescript
+try {
+  await lr.Fact.createAll([
+    [userId, '$isMemberOf', teamId],
+  ]);
+} catch (error) {
+  // "User is not allowed to perform operation"
+  console.log('Could not add the user to the team', error);
+}
+```
+
+The same check applies when you create a record together with facts. If one of the
+facts is rejected, the record is not created either.
+
+### Handling Authorization Errors in One Place
+
+To handle all authorization errors in one place, for example to show a message to
+the user, set a handler:
+
+```typescript
+lr.setAuthorizationErrorHandler(() => {
+  showMessage('You are not allowed to do this.');
+});
+```
+
+With a handler, `createAll()` no longer throws when a fact is rejected. It returns
+an empty array instead, so check the result if the code after it depends on the
+facts:
 
 ```typescript
 const created = await lr.Fact.createAll([
@@ -383,6 +482,6 @@ const created = await lr.Fact.createAll([
 ]);
 
 if (created.length === 0) {
-  console.log('Not authorized to add user to team');
+  return; // the handler has already informed the user
 }
 ```

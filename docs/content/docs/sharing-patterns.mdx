@@ -20,6 +20,15 @@ There are two main permission levels:
 | Read-Only | `$canRead` | View record values |
 | Read-Write | `$canAccess` | View and modify record values |
 
+## Who Can Share a Record
+
+To share an existing record with a user or a team, you must be accountable for the
+record or a host of it. If an organization is accountable for the record, the members
+of the organization can share it too.
+
+A user who only has `$canAccess` to a record can edit it, but cannot share it with
+anyone else.
+
 ## Direct User Sharing
 
 ### Share with a Specific User
@@ -85,6 +94,9 @@ await lr.Fact.createAll([
   [teamId, '$canAccess', existingDocumentId],
 ]);
 ```
+
+You must be accountable for the document or a host of it. You must also be a member
+of the team, a host of it, or accountable for it.
 
 ### Different Access Levels for Different Teams
 
@@ -179,13 +191,11 @@ async function shareDocument(lr, documentId: string, email: string, readOnly: bo
 
   // Grant appropriate permission
   const predicate = readOnly ? '$canRead' : '$canAccess';
-  const created = await lr.Fact.createAll([
+
+  // Throws an error if the current user may not share this document
+  await lr.Fact.createAll([
     [userId, predicate, documentId],
   ]);
-
-  if (created.length === 0) {
-    throw new Error('Not authorized to share this document');
-  }
 
   return true;
 }
@@ -204,13 +214,11 @@ async function inviteToTeam(lr, teamId: string, email: string, asHost: boolean =
   }
 
   const predicate = asHost ? '$isHostOf' : '$isMemberOf';
-  const created = await lr.Fact.createAll([
+
+  // Throws an error if the current user may not add users to this team
+  await lr.Fact.createAll([
     [userId, predicate, teamId],
   ]);
-
-  if (created.length === 0) {
-    throw new Error('Not authorized to add users to this team');
-  }
 }
 ```
 
@@ -258,15 +266,17 @@ if (!userId) {
 ### Verify Authorization
 
 ```typescript
-const created = await lr.Fact.createAll([
-  [userId, '$canRead', documentId],
-]);
-
-if (created.length === 0) {
-  // You don't have permission to share this document
-  console.log('Sharing failed - not authorized');
+try {
+  await lr.Fact.createAll([
+    [userId, '$canRead', documentId],
+  ]);
+} catch (error) {
+  // For example, you don't have permission to share this document
+  console.log('Sharing failed', error);
 }
 ```
+
+See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 
 ### Removing All Access
 

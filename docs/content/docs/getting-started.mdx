@@ -352,7 +352,7 @@ When you create a fact like `[todoId, 'stateIs', 'Archived']`, LinkedRecords che
 
 Terms are special: once declared with `$isATermFor`, **any user can refer to them** as an object in facts—but no one can use a term as a subject. This makes terms ideal for shared vocabulary like state names, types, and categories.
 
-If you skip this step, archiving will silently fail because `'Archived'` won't be a recognized term that users can refer to.
+If you skip this step, archiving will fail because `'Archived'` won't be a recognized term that users can refer to.
 </Callout>
 
 ### Update the TodoList Component
@@ -543,7 +543,7 @@ function TodoList() {
 
 ### Understanding Permission Limitations
 
-If you test the share functionality now, you'll notice something interesting: the user you shared the todo with can see it and even check/uncheck the completed checkbox, but they **cannot archive or unarchive** the todo. Try it—the archive button will silently fail for them.
+If you test the share functionality now, you'll notice something interesting: the user you shared the todo with can see it and even check/uncheck the completed checkbox, but they **cannot archive or unarchive** the todo. Try it: when they click the archive button, the server rejects the fact and the todo stays where it is.
 
 Why does this happen? This is because of how LinkedRecords handles different types of permissions:
 

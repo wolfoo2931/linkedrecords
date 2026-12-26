@@ -9,18 +9,10 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 Fact creation is **all-or-nothing per request**: if any fact in a
 `Fact.createAll()` batch is not authorized, the server rejects the whole
-batch with `403` and the SDK resolves to an **empty array** instead of
-throwing. Always check the return value:
-
-```typescript
-const created = await lr.Fact.createAll([
-  [userId, '$isMemberOf', teamId],
-]);
-
-if (created.length === 0) {
-  // Nothing was saved - a fact in the batch was not authorized
-}
-```
+batch with `403`. By default, `createAll()` then throws the error
+`User is not allowed to perform operation`. If your app sets its own handler with
+`setAuthorizationErrorHandler`, `createAll()` returns an **empty array** instead.
+See [Handling rejected facts](/authorization-model#handling-rejected-facts).
 
 The most common causes:
 
@@ -33,12 +25,21 @@ The most common causes:
    ]);
    ```
 
-2. **You lack permission on the subject or object.** To use a record as a
-   fact's subject you need `$canRefine` (or stronger) on it; to use it as an
-   object you need `$canReferTo` (or stronger). See the
-   [authorization model](/authorization-model).
+2. **You lack permission on the subject or object.** In a fact with a custom
+   predicate, you need `$canRefine` to use a record as the subject, and
+   `$canReferTo` or `$canAccess` to use it as the object. You have both
+   permissions for records you are accountable for and for groups you are a
+   member or host of. See the [authorization model](/authorization-model).
 
-3. **Self-invitation.** Users cannot add themselves to a team with
+3. **You are not allowed to share the record.** To grant access to a record
+   (`$canRead`, `$canAccess`, `$canRefine`, `$canReferTo`, `$isHostOf`) or to
+   add a record to a group with `$isMemberOf`, you must be accountable for the
+   record or a host of it. `$canAccess` or `$canRefine` on the record is not
+   enough. If your app gets new `403` errors after a server upgrade, check this
+   first. See
+   [Who can create facts?](/authorization-model#who-can-create-facts).
+
+4. **Self-invitation.** Users cannot add themselves to a team with
    `$isMemberOf` - a creator or host must add them
    (see [Team Patterns](/team-patterns)).
 
@@ -49,9 +50,10 @@ The most common causes:
   classes `KeyValueRecord` etc. in TypeScript) - not `"KeyValueRecord"` as a
   string.
 - **The records aren't shared with this user.** Queries only return records
-  the current user can access. Verify with the record owner's session, and
-  check the facts granting access (`$canRead`, `$canAccess`, `$isMemberOf`
-  chains).
+  the current user can access. Check that a user who is accountable for the
+  record can find it, and check the facts granting access (`$canRead`,
+  `$canAccess`, `$isMemberOf`). Group membership is
+  [not transitive](/authorization-model#permissions-are-not-transitive).
 - **State filters.** When using `['$it', '$latest(stateIs)', someStateId]`,
   remember `$latest` only matches the **most recent** `stateIs` fact - an
   older matching fact does not count.

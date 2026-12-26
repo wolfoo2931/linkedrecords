@@ -1135,7 +1135,7 @@ export default class Fact {
       return false;
     }
 
-    const hasSubjectAccess = args?.attributesInCreation?.includes(this.subject) || await Fact.hasAccess(userid, ['creator', 'selfAccess', 'member', 'access', 'conceptor'], this.subject, this.logger);
+    const hasSubjectAccess = args?.attributesInCreation?.includes(this.subject) || await Fact.hasAccess(userid, ['creator', 'host', 'selfAccess', 'member', 'access', 'conceptor'], this.subject, this.logger);
     const hasObjectAccess = args?.attributesInCreation?.includes(this.object) || await Fact.hasAccess(userid, ['creator'], this.object, this.logger);
 
     return hasSubjectAccess && hasObjectAccess;

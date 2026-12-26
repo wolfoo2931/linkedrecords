@@ -1315,6 +1315,26 @@ describe('authorization', () => {
       expect((await getTridents(manni)).length).to.eql(0);
     });
 
+    it('allows a user to transfer the accountability to another group when the user is host of the group', async () => {
+      const [aquaman, nemo, manni] = await Session.getThreeSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+
+      const fishTeam = await aquaman.Record.createKeyValue({ name: 'fish' });
+      const trident = await nemo.Record.createKeyValue({ name: 'Trident of Atlan' });
+
+      // Nemo is only host of the group, not member
+      await aquaman.Fact.createAll([[nemoId, '$isHostOf', fishTeam.id]]);
+
+      await nemo.Fact.createAll([[fishTeam.id, '$isAccountableFor', trident.id]]);
+
+      await expectFactToExists([fishTeam.id!, '$isAccountableFor', trident.id!]);
+      await expectFactToNotExists([nemoId!, '$isAccountableFor', trident.id!]);
+
+      expect(await canReadRecord(aquaman, trident.id)).to.eql(true);
+      expect(await canReadRecord(nemo, trident.id)).to.eql(true);
+      expect(await canReadRecord(manni, trident.id)).to.eql(false);
+    });
+
     it('allows a user to transfer the accountability to another group when the user is accountable for the group', async () => {
       const [aquaman, nemo, manni] = await Session.getThreeSessions();
       const randomUser = [aquaman, nemo, manni][Math.floor(Math.random() * 3)];
