@@ -423,9 +423,10 @@ public, and declaring a term grants no access to anyone's data.
 The user who declared the term becomes accountable for it, so only that user
 can use it as a subject. Refining a term changes what it means for every
 application that relies on it. For example, a custom predicate that ends in `*`
-is transitive, so queries follow it across several facts. If anyone could write
-`['BlogPost', 'isA*', 'Author']`, an application that wants to list authors
-would also retrieve blog posts.
+is transitive, so queries follow it across several facts. Suppose posts are
+classified with `[postId, 'isA*', 'BlogPost']`. If anyone could write
+`['BlogPost', 'isA*', 'Author']`, an application that lists authors with
+`[['$it', 'isA*', 'Author']]` would also retrieve blog posts.
 
 Because terms are shared, two applications that use `BlogPost` can work on the
 same records. A reader app, an editor, and a scheduling tool from different
