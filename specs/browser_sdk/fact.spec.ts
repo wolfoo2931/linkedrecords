@@ -91,6 +91,28 @@ describe('Fact', () => {
     });
   });
 
+  describe('a term', () => {
+    ['Foo-2', 'Version2', 'a'.repeat(33)].forEach((term) => {
+      it(`can not be declared as "${term}" and does not break the queries of other users`, async () => {
+        const [client] = await createClient();
+        const [otherClient] = await createClient();
+
+        await client.Fact.createAll([['Book', '$isATermFor', 'a book']]);
+        const book = await client.Record.createKeyValue({ title: 'Moby Dick' }, [['$it', 'isA', 'Book']]);
+
+        const response = await otherClient.fetch('/facts', {
+          method: 'POST',
+          body: JSON.stringify([[term, '$isATermFor', 'some concept']]),
+        });
+
+        expect(response).to.equal(false);
+
+        const { books } = await client.Record.findAll({ books: [['$it', 'isA', 'Book']] });
+        expect(books.map((b) => b.id)).to.include(book.id);
+      });
+    });
+  });
+
   describe('Facts.deleteAll', () => {
     it('deletes all facts if they exists', async () => {
       const [client] = await createClient();

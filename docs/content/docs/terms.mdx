@@ -29,6 +29,9 @@ await lr.Fact.createAll([
 If you skip this step, the server rejects the fact and `createAll()` throws an error.
 </Callout>
 
+A term can contain only letters (`a-z` and `A-Z`) and be up to 32 characters
+long. The server rejects other terms, such as `Version2` or `blog-post`.
+
 ## Using Declared Terms
 
 Once declared, you can use terms to classify your records:

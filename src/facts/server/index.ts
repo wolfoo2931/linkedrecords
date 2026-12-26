@@ -710,6 +710,12 @@ export default class Fact {
   }
 
   hasValidSubject() {
+    // All declared terms become part of every query (see EnsureIsValid.term),
+    // so a term which is not valid there would break the queries of all users.
+    if (this.predicate === '$isATermFor') {
+      return /^[a-zA-Z]{1,32}$/.test(this.subject);
+    }
+
     return typeof this.subject === 'string'
       && this.subject.match(/^[a-zA-Z0-9-]+$/)
       && this.subject.length <= 40;
