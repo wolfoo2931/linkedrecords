@@ -14,6 +14,7 @@ import {
   expectNotToBeAbleToWriteRecord,
   expectNotToBeAbleToUseAsSubject,
   expectNotToBeAbleToUseAsObject,
+  expectNotToBeAbleToGrantToOwnGroup,
 } from '../helpers/lr_expects';
 
 chai.use(chaiAsPromised);
@@ -2026,29 +2027,6 @@ describe('authorization', () => {
   });
 
   describe('when a user tries to extend their permissions through a group they created', () => {
-    const expectNotToBeAbleToGrantToOwnGroup = async (client, nodeId: string) => {
-      const predicates = ['$canRead', '$canAccess', '$canRefine', '$canReferTo', '$isHostOf'];
-      const ownGroup = await client.Record.createKeyValue({});
-
-      for (let i = 0; i < predicates.length; i += 1) {
-        const predicate = predicates[i]!;
-
-        await client.Fact.createAll([[ownGroup.id, predicate, nodeId]]);
-        await expectFactToNotExists([ownGroup.id, predicate, nodeId]);
-
-        // same attempt, but the group is created together with the fact
-        const composition = await client.Record.createAll({
-          group: {
-            type: 'KeyValueAttribute',
-            value: {},
-            facts: [['$it', predicate, nodeId]],
-          },
-        }).catch(() => undefined);
-
-        expect(!!composition?.group?.id).to.eql(false);
-      }
-    };
-
     it('does not allow to grant access with $canReferTo permission only', async () => {
       const [aquaman, nemo] = await Session.getTwoSessions();
       const nemoId = await aquaman.getUserIdByEmail(nemo.email);
