@@ -14,6 +14,7 @@ import {
   expectNotToBeAbleToWriteRecord,
   expectNotToBeAbleToUseAsSubject,
   expectNotToBeAbleToUseAsObject,
+  expectNotToBeAbleToGrantToOwnGroup,
 } from '../helpers/lr_expects';
 
 chai.use(chaiAsPromised);
@@ -2023,6 +2024,112 @@ describe('authorization', () => {
     expect(manniesTridents.length).to.eq(0);
 
     await expectFactToNotExists([group.id!, '$canAccess', trident.id!]);
+  });
+
+  describe('when a user tries to extend their permissions through a group they created', () => {
+    it('does not allow to grant access with $canReferTo permission only', async () => {
+      const [aquaman, nemo] = await Session.getTwoSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const trident = await aquaman.Record.createKeyValue({ name: 'Trident of Atlan' });
+
+      await aquaman.Fact.createAll([[nemoId, '$canReferTo', trident.id]]);
+
+      await expectNotToBeAbleToGrantToOwnGroup(nemo, trident.id!);
+      await expectNotToBeAbleToReadOrWriteRecord(trident.id, nemo);
+    });
+
+    it('does not allow to grant access with $canAccess permission only', async () => {
+      const [aquaman, nemo] = await Session.getTwoSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const trident = await aquaman.Record.createKeyValue({ name: 'Trident of Atlan' });
+
+      await aquaman.Fact.createAll([[nemoId, '$canAccess', trident.id]]);
+
+      await expectNotToBeAbleToGrantToOwnGroup(nemo, trident.id!);
+    });
+
+    it('does not allow a member of a group to become host of the group', async () => {
+      const [aquaman, nemo, manni] = await Session.getThreeSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const manniId = await aquaman.getUserIdByEmail(manni.email);
+      const fishTeam = await aquaman.Record.createKeyValue({ name: 'fish' });
+
+      await aquaman.Fact.createAll([[nemoId, '$isMemberOf', fishTeam.id]]);
+
+      await expectNotToBeAbleToGrantToOwnGroup(nemo, fishTeam.id!);
+
+      await nemo.Fact.createAll([[nemoId, '$isHostOf', fishTeam.id]]);
+      await expectFactToNotExists([nemoId!, '$isHostOf', fishTeam.id!]);
+
+      await nemo.Fact.createAll([[manniId, '$isMemberOf', fishTeam.id]]);
+      await expectFactToNotExists([manniId!, '$isMemberOf', fishTeam.id!]);
+    });
+
+    it('does not allow to take over a term of another user', async () => {
+      const [aquaman, nemo] = await Session.getTwoSessions();
+
+      await aquaman.Fact.createAll([
+        ['Trident', '$isATermFor', 'a term for a concept'],
+        ['Weapon', '$isATermFor', 'a term for a concept'],
+      ]);
+
+      await expectNotToBeAbleToGrantToOwnGroup(nemo, 'Trident');
+
+      await nemo.Fact.createAll([['Trident', 'isA*', 'Weapon']]);
+      await expectFactToNotExists(['Trident', 'isA*', 'Weapon']);
+    });
+
+    it('does not allow to assign a record to the group with $canRefine permission only', async () => {
+      const [aquaman, nemo] = await Session.getTwoSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const trident = await aquaman.Record.createKeyValue({ name: 'Trident of Atlan' });
+      const ownGroup = await nemo.Record.createKeyValue({});
+
+      await aquaman.Fact.createAll([[nemoId, '$canRefine', trident.id]]);
+
+      await nemo.Fact.createAll([[trident.id, '$isMemberOf', ownGroup.id]]);
+      await expectFactToNotExists([trident.id!, '$isMemberOf', ownGroup.id!]);
+
+      await expectNotToBeAbleToReadOrWriteRecord(trident.id, nemo);
+    });
+
+    it('does not inherit access to a group when the own record becomes a member of it', async () => {
+      const [aquaman, nemo] = await Session.getTwoSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const fishTeam = await aquaman.Record.createKeyValue({ name: 'fish' });
+      const atlantis = await nemo.Record.createKeyValue({ name: 'The City' });
+
+      await aquaman.Fact.createAll([[nemoId, '$canReferTo', fishTeam.id]]);
+
+      // This is how users contribute records to a collection, so it is allowed ...
+      await nemo.Fact.createAll([[atlantis.id, '$isMemberOf', fishTeam.id]]);
+      await expectFactToExists([atlantis.id!, '$isMemberOf', fishTeam.id!]);
+
+      // ... and shares the record with the accountable party of the collection ...
+      expect(await canReadRecord(aquaman, atlantis.id)).to.eql(true);
+
+      // ... but not the other way around.
+      await expectNotToBeAbleToReadOrWriteRecord(fishTeam.id, nemo);
+    });
+
+    it('still allows a host of a record to grant access to a group', async () => {
+      const [aquaman, nemo, manni] = await Session.getThreeSessions();
+      const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+      const manniId = await aquaman.getUserIdByEmail(manni.email);
+      const trident = await aquaman.Record.createKeyValue({ name: 'Trident of Atlan' });
+
+      await aquaman.Fact.createAll([[nemoId, '$isHostOf', trident.id]]);
+
+      const mammalTeam = await nemo.Record.createKeyValue({ name: 'mammal' }, [
+        [manniId!, '$isMemberOf', '$it'],
+      ]);
+
+      expect(await canReadRecord(manni, trident.id)).to.eql(false);
+
+      await nemo.Fact.createAll([[mammalTeam.id, '$canRead', trident.id]]);
+
+      expect(await canReadRecord(manni, trident.id)).to.eql(true);
+    });
   });
 
   it('does not allow a member of a group to assign a random string to the group', async () => {

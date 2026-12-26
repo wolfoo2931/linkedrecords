@@ -179,3 +179,27 @@ export async function expectNotToBeAbleToUseAsObject(attributeId, client) {
     await expectFactToNotExists([attributeWithAccessB.id, relation, attributeId]);
   }
 }
+
+export async function expectNotToBeAbleToGrantToOwnGroup(client, nodeId: string) {
+  const predicates = ['$canRead', '$canAccess', '$canRefine', '$canReferTo', '$isHostOf'];
+  const ownGroup = await client.Record.createKeyValue({});
+
+  for (let i = 0; i < predicates.length; i += 1) {
+    const predicate = predicates[i]!;
+
+    await client.Fact.createAll([[ownGroup.id, predicate, nodeId]]);
+    await expectFactToNotExists([ownGroup.id, predicate, nodeId]);
+
+    // same attempt, but the group is created together with the fact
+    const composition = await client.Record.createAll({
+      group: {
+        type: 'KeyValueAttribute',
+        value: {},
+        facts: [['$it', predicate, nodeId]],
+      },
+    }).catch(() => undefined);
+
+    expect(!!composition?.group?.id).to.eql(false);
+    await expectFactToNotExists([ownGroup.id, predicate, nodeId]);
+  }
+}

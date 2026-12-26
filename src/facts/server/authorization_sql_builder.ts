@@ -60,12 +60,15 @@ export default class AuthorizationSqlBuilder {
     if (groupRoles.length) {
       const factScope = await Fact.getFactScopeByUser(userid, logger);
 
+      // $isMemberOf is not transitive: when a group (or any other record) of the user
+      // is member of another group, the user does not become a member of that group.
       const allDirectAccessibleNodeMembers = `SELECT
         object as node
         FROM facts
         WHERE predicate IN (${groupRoles.join(',')})
         AND fact_box_id IN (${factScope.factBoxIds.map(EnsureIsValid.factBoxId).join(',')})
-        AND subject IN (${await this.getGroupsOfTheUser(userid, membershipType, factScope)})`;
+        AND subject IN (${await this.getGroupsOfTheUser(userid, membershipType, factScope)})
+        AND (predicate <> '$isMemberOf' OR subject = '${EnsureIsValid.userId(userid)}')`;
 
       const allDirectAccessibleNode = allDirectAccessibleNodeMembers + (attributeId ? ` AND object='${EnsureIsValid.object(attributeId)}'` : '');
 
