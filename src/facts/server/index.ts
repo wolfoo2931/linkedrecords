@@ -936,11 +936,28 @@ export default class Fact {
       }
     }
 
+    // Facts with these predicates extend who has access to a node. Being allowed
+    // to use the node in facts is not enough to create them, otherwise users could
+    // extend their own permissions through a group they created.
+    // - [group, '$canAccess', node] gives the group access to the object
+    // - [node, '$isMemberOf', group] gives the group access to the subject
+    const extendsSubjectAccess = this.predicate === '$isMemberOf';
+    const extendsObjectAccess = !extendsSubjectAccess
+      && Object.values(rolePredicateMap).includes(this.predicate);
+
+    const subjectRoles: Role[] = extendsSubjectAccess
+      ? ['creator', 'host']
+      : ['creator', 'host', 'member', 'conceptor'];
+
+    const objectRoles: Role[] = extendsObjectAccess
+      ? ['creator', 'host']
+      : ['creator', 'host', 'member', 'access', 'referer', 'selfAccess'];
+
     const hasSubjectAccess = args?.attributesInCreation?.includes(this.subject)
-      || await Fact.hasAccess(userid, ['creator', 'host', 'member', 'conceptor'], this.subject, this.logger);
+      || await Fact.hasAccess(userid, subjectRoles, this.subject, this.logger);
     const hasObjectAccess = args?.attributesInCreation?.includes(this.object)
-      || await Fact.isKnownTerm(this.object, this.logger)
-      || await Fact.hasAccess(userid, ['creator', 'host', 'member', 'access', 'referer', 'selfAccess'], this.object, this.logger);
+      || (!extendsObjectAccess && await Fact.isKnownTerm(this.object, this.logger))
+      || await Fact.hasAccess(userid, objectRoles, this.object, this.logger);
 
     return hasSubjectAccess && hasObjectAccess;
   }
