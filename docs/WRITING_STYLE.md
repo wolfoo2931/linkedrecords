@@ -125,6 +125,16 @@ wonder whether something else is meant.
   what something comes down to: "In the end, they can all be reduced to three
   tiers".
 
+### Put all items in one list
+
+Do not add the last item as an extra clause such as "and so does X" or "as does
+X". Name all items together.
+
+- Before: "Members and hosts of the group have this permission, and so does
+  anyone accountable for it."
+- After: "the user must also be a member of the group, a host of it, accountable
+  for it, or have `$canRefine` on it."
+
 ### Split sentences that do two jobs
 
 - Before: "it reimplements TinyTodo [...] in about 300 lines of frontend code,

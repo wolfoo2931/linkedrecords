@@ -252,9 +252,9 @@ predicate is rejected.
 |---|---|---|
 | `$isATermFor` | Declares a term | Anyone, if the term is not used in any fact yet |
 | `$isAccountableFor` | Ownership and quota | Created automatically for the creator; can be transferred to a group the user belongs to, or has `$canAccess` or `$canRefine` on |
-| `$isMemberOf` | Group membership | The group's accountable party or a host of the group |
+| `$isMemberOf` | Group membership | For users: the group's accountable party or a host of the group. For records: the record's accountable party or a host of the record, who also needs permission to use the group as an object |
 | `$isHostOf` | Can add members | The group's accountable party or a host of the group |
-| `$canRead` | Read access | The record's accountable party, or hosts of a group with `$canAccess` to it |
+| `$canRead` | Read access | The record's accountable party or a host of the record |
 | `$canAccess` | Read and write access | Same as `$canRead` |
 | `$canRefine` | Use as subject | Same as `$canRead` |
 | `$canReferTo` | Use as object | Same as `$canRead` |
@@ -507,8 +507,8 @@ user, so a malicious client cannot:
 
 - read records or facts that nobody shared with the user;
 - add the user to a group, or invite others to a group the user does not host;
-- grant access to records the user is not accountable for, unless the user hosts
-  a group that has `$canAccess` to them;
+- grant access to records the user is not accountable for, unless the user is a
+  host of the record;
 - make another user accountable for a record.
 
 It can still create records and facts in the user's name, declare terms that
@@ -643,12 +643,21 @@ to the schema and the policy and deploys both, and the change applies to all
 organizations at once. In LinkedRecords, permission structures that older
 versions of the app created stay as they are, because they are data. The new
 version adds the reviewer team to existing organizations when it is first
-needed. When an admin assigns someone to the reviewer team and the app finds
-no such team for that organization, it creates the team with the admin's
-privileges and makes the organization accountable for it. TinyTodo's
-`addUserToOrg` function has the hook for this. Organizations whose admins
-never open the new version keep the old structure. For changes that must
-apply everywhere at once, the operator can still write the facts directly.
+needed. When someone is assigned to the reviewer team and the app finds no such
+team for that organization, it creates the team, makes the organization
+accountable for it, and grants it access to the todo lists. In TinyTodo, this
+step could be added to the `addUserToOrg` function.
+
+The app writes these facts with the privileges of the user who is logged in. In
+TinyTodo, any admin can create the team, but only the user who created the
+organization can grant it access to `todoLists`. That user is accountable for
+the organization, while the other admins are neither accountable for `todoLists`
+nor hosts of it. If every admin should be able to add teams, the blueprint has
+to make the admin team a host of `todoLists`.
+
+Organizations in which nobody with these permissions uses the new version keep
+the old structure. For changes that must apply everywhere at once, the operator
+can still write the facts directly.
 
 ### Scaling
 

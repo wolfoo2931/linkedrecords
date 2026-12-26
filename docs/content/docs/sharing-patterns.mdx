@@ -20,6 +20,15 @@ There are two main permission levels:
 | Read-Only | `$canRead` | View record values |
 | Read-Write | `$canAccess` | View and modify record values |
 
+## Who Can Share a Record
+
+To share an existing record with a user or a team, you must be accountable for the
+record or a host of it. If an organization is accountable for the record, the members
+of the organization can share it too.
+
+A user who only has `$canAccess` to a record can edit it, but cannot share it with
+anyone else.
+
 ## Direct User Sharing
 
 ### Share with a Specific User
@@ -85,6 +94,9 @@ await lr.Fact.createAll([
   [teamId, '$canAccess', existingDocumentId],
 ]);
 ```
+
+You must be accountable for the document or a host of it. You must also be a member
+of the team, a host of it, or accountable for it.
 
 ### Different Access Levels for Different Teams
 
