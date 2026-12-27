@@ -16,10 +16,13 @@
 //                that tag first to verify the server code of this checkout.
 //   --published  downloads docker-compose.yml from GitHub, exactly as the guide says.
 //
+// The stack gets its own Docker Compose project name instead of the one in the guide,
+// so that the cleanup can never delete the database of another stack.
+//
 // CHROME_PATH selects a browser binary other than the Chrome found by WebdriverIO.
 //
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,7 +31,7 @@ import { remote } from 'webdriverio';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUIDE = path.join(REPO, 'docs/content/docs/getting-started.mdx');
-const COMPOSE_PROJECT = 'linkedrecords'; // the -p value used in the guide
+const COMPOSE_PROJECT = `lr-verify-guide-${process.pid}-${Date.now()}`;
 const PUBLISHED = process.argv.includes('--published');
 const TIMEOUT = 30_000;
 
@@ -60,6 +63,8 @@ function readCodeBlocks() {
       } else {
         block.lines.push(line);
       }
+    } else if (/^(\s*~~~|\s+```)/.test(line)) {
+      assert.fail(`Line ${index + 1} of the guide starts a code block with "~~~" or indentation, use \`\`\` without indentation`);
     } else if (line.startsWith('```')) {
       block = {
         heading, lang: line.slice(3).trim(), line: index + 1, lines: [],
@@ -93,7 +98,13 @@ function startCommands(code, pattern, timeout) {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NO_COLOR: '1' },
   });
-  const entry = { child, name: code.trim().split('\n').pop(), output: '' };
+  const entry = {
+    child,
+    name: code.trim().split('\n').pop(),
+    output: '',
+    // Unlike "exit", "close" also waits for the children of the shell.
+    closed: new Promise((resolve) => { child.on('close', resolve); }),
+  };
   processes.push(entry);
 
   return new Promise((resolve, reject) => {
@@ -126,7 +137,9 @@ async function startBackend({ code }) {
     commands = code.replace(download, () => `cp "${path.join(REPO, 'docker-compose.yml')}" .`);
   }
 
-  assert(commands.includes(`-p ${COMPOSE_PROJECT} `), `Expected compose project "${COMPOSE_PROJECT}"`);
+  const project = /(?<=^docker compose -p )\S+/m;
+  assert.match(commands, project, 'Expected the guide to run "docker compose -p <project>"');
+  commands = commands.replace(project, COMPOSE_PROJECT);
   await startCommands(commands, /LinkedRecords is running on port 6543/, 300_000);
 }
 
@@ -360,15 +373,6 @@ function assertGuideMatchesSteps(blocks) {
   }
 }
 
-// The cleanup deletes the stack including its database, so never touch an existing one.
-function assertNoExistingStack() {
-  for (const args of [['ps', '-aq'], ['volume', 'ls', '-q']]) {
-    const found = execFileSync('docker', [...args, '--filter', `label=com.docker.compose.project=${COMPOSE_PROJECT}`], { encoding: 'utf8' });
-    assert.equal(found.trim(), '', `A "${COMPOSE_PROJECT}" Docker Compose stack exists already. `
-      + `If you do not need its data, remove it with: docker compose -p ${COMPOSE_PROJECT} down -v`);
-  }
-}
-
 async function printDiagnostics() {
   for (const [name, browser] of Object.entries(browsers)) {
     try {
@@ -388,30 +392,42 @@ async function printDiagnostics() {
   }
 }
 
-async function cleanUp() {
-  await Promise.allSettled(Object.values(browsers).map((browser) => browser.deleteSession()));
-  for (const { child } of processes) {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      // has exited already
-    }
+async function stopProcess({ child, closed }) {
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    // has exited already
   }
-  spawnSync('docker', ['compose', '-p', COMPOSE_PROJECT, 'down', '-v'], { cwd: workspace, stdio: 'inherit' });
-  fs.rmSync(workspace, { recursive: true, force: true });
+  await closed;
 }
 
-const blocks = readCodeBlocks();
-assertGuideMatchesSteps(blocks);
-assertNoExistingStack();
-workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'lr-getting-started-'));
-cwd = workspace;
+// Returns false if the stack could not be removed.
+async function cleanUp() {
+  await Promise.allSettled(Object.values(browsers).map((browser) => browser.deleteSession()));
+  await Promise.all(processes.map(stopProcess));
 
-let failed = false;
+  const down = ['compose', '-p', COMPOSE_PROJECT, 'down', '-v'];
+  const { status, error } = spawnSync('docker', down, { cwd: workspace, stdio: 'inherit' });
+
+  if (status !== 0) {
+    console.error(`\nCould not remove the Docker Compose stack (${error?.message ?? `exit code ${status}`}). Remove it with:`);
+    console.error(`  cd ${workspace} && docker ${down.join(' ')}`);
+    return false;
+  }
+
+  fs.rmSync(workspace, { recursive: true, force: true });
+  return true;
+}
+
+let interrupted = false;
 let current;
 
-try {
+async function followGuide(blocks) {
   for (const [index, [heading, , follow, check]] of STEPS.entries()) {
+    // Commands block the event loop, so give a signal received meanwhile a chance.
+    await new Promise((resolve) => { setImmediate(resolve); });
+    if (interrupted) return;
+
     const block = blocks[index];
     current = `"${heading}" (getting-started.mdx:${block.line})`;
     console.log(`\n=== ${index + 1}/${STEPS.length} ${current}`);
@@ -421,13 +437,44 @@ try {
       console.log(`${check.name} passed`);
     }
   }
-  console.log('\nThe getting started guide works.');
-} catch (error) {
-  failed = true;
-  await printDiagnostics();
-  console.error(`\nThe getting started guide is broken at ${current}:\n${error.stack}`);
-} finally {
-  await cleanUp();
 }
 
-process.exit(failed ? 1 : 0);
+const blocks = readCodeBlocks();
+assertGuideMatchesSteps(blocks);
+workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'lr-getting-started-'));
+cwd = workspace;
+
+const interruption = new Promise((resolve) => {
+  // Handlers stay registered, so that a second signal does not abort the cleanup.
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      interrupted = true;
+      resolve();
+    });
+  }
+});
+
+let failed = false;
+
+try {
+  await Promise.race([followGuide(blocks), interruption]);
+} catch (error) {
+  failed = true;
+  // Ctrl+C also stops the running command, which is no problem of the guide.
+  await new Promise((resolve) => { setImmediate(resolve); });
+  if (!interrupted) {
+    await printDiagnostics();
+    console.error(`\nThe getting started guide is broken at ${current}:\n${error.stack}`);
+  }
+}
+
+if (interrupted) {
+  failed = true;
+  console.error('\nInterrupted, cleaning up.');
+} else if (!failed) {
+  console.log('\nThe getting started guide works.');
+}
+
+const cleanedUp = await cleanUp();
+
+process.exit(failed || !cleanedUp ? 1 : 0);

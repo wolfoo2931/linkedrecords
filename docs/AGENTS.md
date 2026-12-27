@@ -26,4 +26,4 @@ Before writing or editing prose in `content/` or `drafts/`, read `WRITING_STYLE.
 
 - The script reads commands and code from the guide, but its `STEPS` list must contain every code block in order.
 - The checks in the script must cover the behavior the text describes. The script does not notice when only the text changes, so adapt the checks by hand.
-- Run `npm run verify:getting-started` in the repository root (needs Docker and Chrome).
+- Run `npm run verify:getting-started` in the repository root (needs Docker and Chrome). This does not build the server: it uses the local `ghcr.io/wolfoo2931/linkedrecords:latest` image, or downloads it. To verify server changes, first run `docker build -t ghcr.io/wolfoo2931/linkedrecords:latest .`
