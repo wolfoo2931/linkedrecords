@@ -27,18 +27,24 @@ blueprint.
 ## Read and change
 
 ```ts
-const record = await lr.Record.find(id); // throws if the user has no access
-const value = await record.getValue();
+import type { KeyValueRecord } from '@linkedrecords/browser';
 
+// `find` returns a general type, so cast to KeyValueRecord or LongTextRecord.
+const record = await lr.Record.find(id) as KeyValueRecord | undefined;
+if (!record) throw new Error('Could not load the record');
+
+const value = await record.getValue();
 await record.patch({ title: 'New', 'owner.name': 'Ana', draft: null });
 ```
 
+- `find` throws if the user has no access. It returns `undefined` if the server cannot
+  be reached or an authorization handler is set.
+
 - Keys in `patch` are paths. `null` removes a field. An object replaces the whole
   object at that path, so use a longer path to change one field in it.
-- `patch`, `set`, and `Fact.createAll` throw when the server rejects the change (403).
+- `patch`, `set`, and `Fact.createAll` throw when the server rejects the change (403),
+  unless an authorization handler is set. See "Failed requests" in `setup.md`.
 - Do not use dots in keys of your data. They are read as paths.
-- TypeScript: `find` returns a general type. Import `KeyValueRecord` or
-  `LongTextRecord` from `@linkedrecords/browser` and cast.
 - Changes are sent over a WebSocket. After `await record.patch(...)`, the handle has
   the new value, but the server may need a moment. Do not reload the record to check.
 - `find` returns the same handle for the same ID. It stays up to date, so
@@ -104,14 +110,22 @@ import { useLinkedRecords } from '@linkedrecords/react';
 function moveCursor(before: string, after: string, position: number) {
   let start = 0;
   while (start < position && before[start] === after[start]) start += 1;
-  return start === position ? position : Math.max(start, position + after.length - before.length);
+  if (start === position) return position;
+  // The text after the cursor is unchanged: keep the distance to the end.
+  const tail = before.length - position;
+  if (after.endsWith(before.slice(position))) return Math.max(start, after.length - tail);
+  // Otherwise look for the text between the first change and the cursor.
+  const moved = after.indexOf(before.slice(start, position), start);
+  return moved < 0 ? start : moved + position - start;
 }
 
 export function useLongText(id: string) {
   const { lr } = useLinkedRecords();
-  const [record, setRecord] = useState<LongTextRecord>();
+  const [loaded, setLoaded] = useState<{ id: string; record: LongTextRecord }>();
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
+  // After `id` changes, the old record must not be edited while the new one loads.
+  const record = loaded?.id === id ? loaded.record : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -138,16 +152,20 @@ export function useLongText(id: string) {
       const stop = await found.subscribe(update);
       if (cancelled) { stop(); return; }
       unsubscribe = stop;
-      setRecord(found);
       await update();
+      if (!cancelled) setLoaded({ id, record: found });
     })();
 
     return () => { cancelled = true; unsubscribe?.(); };
   }, [lr, id]);
 
-  const change = (value: string) => { setText(value); record?.set(value); };
+  const change = (value: string) => {
+    if (!record) return;
+    setText(value);
+    record.set(value);
+  };
 
-  return { ref, text, change, isLoading: !record };
+  return { ref, text: record ? text : '', change, isLoading: !record };
 }
 
 // <textarea ref={ref} value={text} disabled={isLoading}
@@ -164,17 +182,27 @@ changes, but the local handle would show them until the page is reloaded.
 ## Files
 
 ```ts
-const file = await lr.Record.createBlob(input.files[0]);
-// createBlob ignores its facts argument, so add the facts afterwards.
-await lr.Fact.createAll([
-  [file.id, 'isA', 'Attachment'],
-  [file.id, '$isMemberOf', containerId],
-]);
+import type Client from '@linkedrecords/browser';
 
-// The content is a data URL, wrapped in a Blob. `true` skips the cached handle.
-const record = await lr.Record.find(file.id, true);
-const dataUrl = await (await record.getValue()).text();
-// <img src={dataUrl} />
+export async function uploadFile(lr: Client, file: File, containerId: string) {
+  const { id } = await lr.Record.createBlob(file);
+  if (!id) throw new Error('Could not upload the file');
+
+  // createBlob ignores its facts argument, so add the facts afterwards.
+  const facts = await lr.Fact.createAll([
+    [id, 'isA', 'Attachment'],
+    [id, '$isMemberOf', containerId],
+  ]);
+  if (facts.length === 0) throw new Error('Could not attach the file');
+  return id;
+}
+
+export async function loadFile(lr: Client, id: string) {
+  // The content is a data URL, wrapped in a Blob. `true` skips the cached handle.
+  const record = await lr.Record.find(id, true);
+  const content = await record?.getValue() as Blob | undefined;
+  return content?.text(); // <img src={...} />
+}
 ```
 
 - Handles from `findAll` or `createBlob` do not have the content yet. Always load a

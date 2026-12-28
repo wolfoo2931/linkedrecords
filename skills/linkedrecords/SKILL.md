@@ -45,8 +45,8 @@ Read the ones the task needs before writing code:
 4. **Create related records in one blueprint** with `Record.createAll`.
 5. **Render with `useKeyValueRecords`**, which updates live.
 6. **Test with several accounts.** Log in as each role and check both what they can
-   see and what they cannot do (see "Automated tests" in `references/setup.md`). A missing or excessive permission is not visible in
-   the UI of the author.
+   see and what they cannot do (see "Automated tests" in `references/setup.md`). A
+   missing or excessive permission is not visible in the UI of the author.
 
 ## Quick start (React)
 
@@ -99,15 +99,21 @@ function Todos() {
 function Gate() {
   const { lr } = useLinkedRecords();
   const userId = useActorId(); // undefined until the user is logged in
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
+    // An empty result means that the request failed. Existing terms are returned too.
     lr.Fact.createAll([['Todo', '$isATermFor', 'Something that needs to be done']])
-      .then(() => setReady(true));
-  }, [lr, userId]);
+      .then((facts) => setStatus(facts.length > 0 ? 'ready' : 'failed'))
+      .catch(() => setStatus('failed'));
+  }, [lr, userId, attempt]);
 
-  return ready ? <Todos /> : <p>Loading…</p>;
+  if (status === 'failed') {
+    return <button onClick={() => setAttempt(attempt + 1)}>Could not connect. Retry</button>;
+  }
+  return status === 'ready' ? <Todos /> : <p>Loading…</p>;
 }
 
 export default function App() {

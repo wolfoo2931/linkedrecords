@@ -275,6 +275,10 @@ export const activeProjects = (projectsId: string, archivedStateId: string):
 ];
 ```
 
+**Archiving only hides a project.** Everyone who had access can still read it, also when
+the app filters it out. To end the access of guests, delete their memberships in the
+`guests` group.
+
 An admin archives a project with `[projectId, 'stateIs', archivedStateId]`. For
 members the server rejects this fact, because they have no `$canReferTo` on the
 archived state. Hide the button for them.
@@ -294,14 +298,17 @@ projects, or the member list. The guest view therefore must not depend on loadin
 const { groups } = await lr.Record.findAll({
   groups: [['$it', 'isA', 'GuestGroup'], [myUserId, '$isMemberOf', '$it']],
 });
-// for each group:
-const query = [['$it', 'isA', 'Project'], [groups[0].id, '$canRead', '$it']];
+const projectQueries = groups.map((group) => [
+  ['$it', 'isA', 'Project'],
+  [group.id, '$canRead', '$it'],
+]);
 ```
 
-Guests cannot read `archivedState`, so they cannot filter by it. If they should not
-see archived projects, the admin also creates
-`[guests.id, '$canRead', archivedStateId]` when inviting, and the guest's client looks
-up the record with `['$it', 'isA', 'ArchivedState']`.
+Guests cannot read `archivedState`, so a `$not(...)` filter would show them archived
+projects as active. If the app should hide these, the admin also creates
+`[guests.id, '$canRead', archivedStateId]` when inviting. The guest's client looks up
+the state for each group, because a guest can belong to several organizations:
+`[['$it', 'isA', 'ArchivedState'], [group.id, '$canRead', '$it']]`.
 
 ## Comments
 
@@ -383,17 +390,26 @@ and filter in the client.
 ## Inviting and removing people
 
 ```ts
-const userId = await lr.getUserIdByEmail(email);
-if (!userId) {
-  // The person has never logged in. LinkedRecords sends no emails, so show a link to
+import type Client from '@linkedrecords/browser';
+
+export async function invite(lr: Client, email: string, teamId: string) {
+  const userId = await lr.getUserIdByEmail(email);
+  // LinkedRecords sends no emails. If the person has never logged in, show a link to
   // the app and ask the user to try again after the first login.
+  if (!userId) return 'unknown-user';
+
+  const facts = await lr.Fact.createAll([[userId, '$isMemberOf', teamId]]);
+  return facts.length > 0 ? 'invited' : 'failed';
 }
 
-await lr.Fact.createAll([[userId, '$isMemberOf', memberTeamId]]);
-await lr.Fact.deleteAll([[userId, '$isMemberOf', memberTeamId]]);
+export const removeFromTeam = (lr: Client, userId: string, teamId: string) => (
+  lr.Fact.deleteAll([[userId, '$isMemberOf', teamId]])
+);
 ```
 
 - Only hosts of the group and whoever is accountable for it can do this.
+- `deleteAll` does not report a lost connection. Load the members again before showing
+  that someone was removed.
 - **Personal grants stay.** Removing someone from a team does not remove facts such as
   `[userId, '$canRead', id]` or `[userId, '$isHostOf', id]`, or a membership in another
   group. Avoid personal grants inside organizations, and remove a person from all

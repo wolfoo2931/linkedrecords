@@ -128,6 +128,27 @@ function startCommands(code, pattern, timeout) {
   });
 }
 
+// The guide mentions this command in the text and not in a code block.
+function checkAgentSkill() {
+  const command = fs.readFileSync(GUIDE, 'utf8').match(/`npx (skills add) (\S+)`/);
+  assert(command, 'Expected the guide to mention "npx skills add <repository>"');
+  const [, add, repository] = command;
+  const source = PUBLISHED ? repository : REPO;
+
+  const { status } = spawnSync('npx', ['--yes', ...add.split(' '), source, '--yes'], {
+    cwd,
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, DISABLE_TELEMETRY: '1' },
+  });
+  assert.equal(status, 0, `Installing the skill failed with exit code ${status}`);
+
+  const skill = path.join(cwd, '.agents/skills/linkedrecords');
+  const text = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8');
+  const references = new Set(text.match(/references\/[\w-]+\.md/g));
+  assert(references.size > 0, 'Expected the skill to mention reference files');
+  references.forEach((file) => assert(fs.existsSync(path.join(skill, file)), `${file} was not installed`));
+}
+
 async function startBackend({ code }) {
   let commands = code;
 
@@ -341,7 +362,7 @@ async function checkShareWithRefine() {
 
 const STEPS = [
   ['Quick Start', 'bash', startBackend],
-  ['Setup React Using Vite', 'sh', runCommands],
+  ['Setup React Using Vite', 'sh', runCommands, checkAgentSkill],
   ['Clean up Scaffold App', 'sh', runCommands],
   ['Clean up Scaffold App', 'tsx', replaceFile('src/App.tsx')],
   ['Install NPM Packages', 'sh', runCommands],

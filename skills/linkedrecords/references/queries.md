@@ -44,6 +44,12 @@ Add a new fact for each change instead of deleting the old one. This keeps the
 history:
 
 ```ts
+// At startup, together with the other terms
+await lr.Fact.createAll([
+  ['Open', '$isATermFor', 'Still has to be done'],
+  ['Done', '$isATermFor', 'Is finished'],
+]);
+
 await lr.Fact.createAll([[taskId, 'stateIs', 'Done']]);
 await lr.Fact.createAll([[taskId, 'stateIs', 'Open']]); // reopened
 
@@ -55,8 +61,9 @@ const open = [
 
 With a term as the state, everyone with the subject permission on the task can set
 it. If only some people may set it, for example only admins may archive, use a record
-as the state and grant `$canReferTo` on it. See `archivedState` in
-`collaboration.md`.
+as the state and grant `$canReferTo` on it. Everyone who filters by the state needs
+`$canRead` on that record. Without it, `$not(...)` also returns the records that have the
+state. See `archivedState` in `collaboration.md`.
 
 This only protects setting the state. Everyone with the subject permission on the
 record can add a newer `stateIs` fact with another value and so undo it. Do not give

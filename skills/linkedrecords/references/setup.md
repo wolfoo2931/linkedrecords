@@ -93,10 +93,21 @@ Log out with `lr.logout()` (public client only).
 
 Handlers for the whole app: `setAuthorizationErrorHandler`,
 `setQuotaViolationErrorHandler`, `setConnectionLostHandler`,
-`setUnknownServerErrorHandler`. Once an authorization handler is set, rejected calls
-no longer throw: `Fact.createAll` returns `[]`, and `Record.find` returns
-`undefined`. In React, pass them in the provider's `config`. The provider then no
+`setUnknownServerErrorHandler`. In React, pass them in the provider's `config`. The provider then no
 longer installs its own login handler, so pass `oidcConfig` and `loginHandler` too.
+
+### Failed requests
+
+Some methods do not throw when the server cannot be reached, or when it rejects a
+request (403) while an authorization handler is set. Check the result:
+
+| Method | Result of a failed request |
+|---|---|
+| `Fact.createAll` | `[]` |
+| `Fact.deleteAll` | resolves as if it had worked |
+| `Record.find` | `undefined` |
+| `Record.createKeyValue`, `createLongText`, `createBlob` | a record without `id` |
+| `Record.createAll`, `Record.findAll`, `Fact.findAll`, `getUserIdByEmail`, `getMembersOf` | throws |
 
 To see the facts on a local server:
 
