@@ -33,6 +33,20 @@ State the point directly and use "because" for the reason.
 - After: "none of them removes it completely, because authorization still has to
   be defined for each application"
 
+### No teasers
+
+Do not announce that a solution exists without saying what it is. This happens
+most often in subtitles and at the end of introductions.
+
+- Before: "Authorization is the part that usually cannot, and this is one way to
+  change that."
+- After: "This article shows how to avoid that by storing permissions together
+  with the data."
+
+In articles for other sites, make the approach the subject, not the product.
+"LinkedRecords replaces them with permissions that the frontend saves together
+with the data" also names the solution, but it sounds like product placement.
+
 ### No emphasis words that add nothing
 
 - Before: "Even a malicious client can only access data that its user already

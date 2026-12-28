@@ -172,6 +172,18 @@ Traditional full-stack applications split logic across frontend components, API 
 
 *Note: While the alignment between triple-based facts and natural language structure suggests advantages for LLM comprehension, this remains a hypothesis based on the semantic similarities. Real-world validation through broader adoption and systematic evaluation will determine the actual impact on AI-assisted development workflows.*
 
+### Install the Agent Skill
+
+LinkedRecords has a skill for AI coding agents such as Claude Code, Cursor, and Codex. It is a set of instructions that the agent reads when it works with LinkedRecords. It covers setup and login, queries, files, and tested examples for sharing, organizations, projects, guests, and comments.
+
+Run this command in the directory of your project:
+
+```bash
+npx skills add wolfoo2931/linkedrecords
+```
+
+Then describe the application you want to build, for example: "Build a team wiki with LinkedRecords. Admins can invite members, and guests can only read the pages shared with them."
+
 ## Real-Time Collaboration That Actually Works
 
 Most BaaS platforms offer "real-time sync" - but they use last-write-wins conflict resolution. When two users edit the same data simultaneously, one person's changes are silently overwritten.
