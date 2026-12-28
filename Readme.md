@@ -49,6 +49,12 @@ const todo = await lr.Record.createKeyValue(
 
 Using React? The [Getting Started Guide](https://linkedrecords.com/getting-started) builds a complete collaborative todo app with `@linkedrecords/react` hooks.
 
+Using an AI coding agent? Install the LinkedRecords skill in your project, so that the agent knows how to use LinkedRecords:
+
+```bash
+npx skills add wolfoo2931/linkedrecords
+```
+
 ## Concept
 
 You can think of LinkedRecords as a bucket where anyone can sign up and insert data.
