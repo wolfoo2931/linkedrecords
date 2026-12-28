@@ -7,6 +7,15 @@ permissions:
 on:
   push:
     branches: [ main, develop ]
+  # release.yml calls this workflow to publish the image of a new version
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      GH_TOKEN:
+        required: true
 
 env:
   REGISTRY: ghcr.io
@@ -36,6 +45,7 @@ jobs:
         tags: |
           type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', 'main') }}
           type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', 'develop') }}
+          type=raw,value=${{ inputs.version || 'none' }},enable=${{ inputs.version != '' }}
     - name: Build and push Docker image
       uses: docker/build-push-action@v6
       with:
