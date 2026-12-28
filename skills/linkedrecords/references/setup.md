@@ -14,6 +14,7 @@ Needs Docker. Starts the server, PostgreSQL, and a login page with test accounts
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/wolfoo2931/linkedrecords/main/docker-compose.yml
+docker compose pull   # Docker does not update an existing `latest` image by itself
 docker compose up -d
 curl http://localhost:6543/oidc/discovery   # answers when the server is ready
 ```
@@ -21,10 +22,31 @@ curl http://localhost:6543/oidc/discovery   # answers when the server is ready
 It uses the ports 6543 and 5432. If 5432 is taken, remove the `ports` entry of
 `postgres`, which the server does not need. The mock login is for development only.
 
+**Do not use server images from before 26 December 2026.** They let users extend their
+own permissions. To see when an image was built:
+
+```bash
+docker image inspect ghcr.io/wolfoo2931/linkedrecords:latest --format '{{.Created}}'
+```
+
 **Automated tests:** the login page has a field for any email address. Use one browser
 context per user, type into `input[name=custom_email]`, press Enter, and wait for the
 app. To check that the server rejects something, and not only the UI, expose the client
-in development (`window.lr = lr`) and call it from the page.
+in development and call it from the page:
+
+```ts
+if (import.meta.env.DEV) (window as any).lr = lr; // Vite
+```
+
+In the browser console, wrap the calls in an async function. Safari does not accept
+`const x = await ...` at the top level of its console.
+
+```js
+(async () => {
+  const { documents } = await lr.Record.findAll({ documents: [['$it', 'isA', 'Document']] });
+  console.log(documents.map((d) => d.id));
+})().catch(console.error);
+```
 
 ## Install the packages
 
@@ -70,8 +92,9 @@ Log out with `lr.logout()` (public client only).
 
 ## Production
 
-- Server image: `ghcr.io/wolfoo2931/linkedrecords`. It needs PostgreSQL and an OpenID
-  Connect provider (Auth0, Keycloak, Okta, ...). Never set `AUTH_DEV_MODE`.
+- Server image: `ghcr.io/wolfoo2931/linkedrecords`, version 0.5.1 or newer. It needs
+  PostgreSQL and an OpenID Connect provider (Auth0, Keycloak, Okta, ...). Never set
+  `AUTH_DEV_MODE`.
 - Set `CORS_ORIGIN` to a JSON array with the origin of the app.
 - The proxy in front of the server has to allow WebSockets.
 - Several server instances need Redis. Files should go to S3-compatible storage.

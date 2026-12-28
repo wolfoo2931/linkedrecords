@@ -70,7 +70,15 @@ handle stops receiving changes, and the next `find` returns that same handle.
 | `lr.getQuota(id?)` | used and available storage |
 
 `getMembersOf` works only for hosts of the group and whoever is accountable for it,
-and throws for others. It lists users, including the accountable one, but not groups.
+and throws for others. It lists users, but not groups. Members, hosts, and the
+accountable user are mixed, without saying who is what. To keep only the members:
+
+```ts
+const facts = await lr.Fact.findAll({ predicate: ['$isMemberOf'], object: [groupId] });
+const memberIds = new Set(facts.map((fact) => fact.subject));
+const members = (await lr.getMembersOf(groupId)).filter((user) => memberIds.has(user.id));
+```
+
 To show or hide a member list, use `try`/`catch`. `lr.isAuthorizedToSeeMemberOf`
 currently returns `true` for everyone.
 
