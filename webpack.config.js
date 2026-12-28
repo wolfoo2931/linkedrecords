@@ -51,7 +51,9 @@ const server = {
   context: path.resolve(__dirname, "src", "server"),
   mode: NODE_ENV,
   target: "node",
-  externals: [nodeExternals(), 'pg-native'],
+  // changesets is installed from GitHub, which npm 12 blocks by default. It is
+  // bundled, so it can be a dev dependency and users of the package do not need it.
+  externals: [nodeExternals({ allowlist: ['changesets'] }), 'pg-native'],
   watch: false,
   devtool: "source-map",
   output: {
