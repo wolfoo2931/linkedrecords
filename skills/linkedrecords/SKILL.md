@@ -160,7 +160,8 @@ container that is itself in another container are not covered.
 **The server must be 0.5.1 or newer.** Images from before 26 December 2026 do not
 enforce this table: anyone who adds a record to a container can edit everything in it,
 and members of a group can extend their own access and invite others. Docker keeps using
-an old `latest` image until it is pulled again (see "Local server" in
+an old `latest` image until it is pulled again. Updating the server does not remove
+access that users gave themselves before (see "Upgrading from an older server" in
 `references/setup.md`).
 
 ## Rules

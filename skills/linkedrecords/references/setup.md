@@ -5,6 +5,7 @@
 - Install the packages
 - Login
 - Production
+- Upgrading from an older server
 - Errors
 
 ## Local server
@@ -23,11 +24,14 @@ It uses the ports 6543 and 5432. If 5432 is taken, remove the `ports` entry of
 `postgres`, which the server does not need. The mock login is for development only.
 
 **Do not use server images from before 26 December 2026.** They let users extend their
-own permissions. To see when an image was built:
+own permissions. To see when the image of the running server was built:
 
 ```bash
-docker image inspect ghcr.io/wolfoo2931/linkedrecords:latest --format '{{.Created}}'
+docker inspect "$(docker compose ps -q linkedrecords)" \
+  --format '{{index .Config.Labels "org.opencontainers.image.created"}}'
 ```
+
+For a fixed version, use the tag `0.5.1` instead of `latest` in `docker-compose.yml`.
 
 **Automated tests:** the login page has a field for any email address. Use one browser
 context per user, type into `input[name=custom_email]`, press Enter, and wait for the
@@ -100,6 +104,35 @@ Log out with `lr.logout()` (public client only).
 - Several server instances need Redis. Files should go to S3-compatible storage.
 - The frontend is static files. Read the server URL from the build configuration.
 - All variables: https://linkedrecords.com/configuration
+
+## Upgrading from an older server
+
+Servers from before 26 December 2026 let users give themselves and others access. A new
+server rejects such facts, but the existing ones stay valid. After the upgrade, list the
+grants that were not made by the user who created the record or group:
+
+```bash
+docker compose exec -T postgres psql -U linkedrecords <<'SQL'
+SELECT f.id, f.created_at, u.username AS granted_by, f.subject, f.predicate, f.object
+FROM facts f
+JOIN facts owner ON owner.predicate = '$isAccountableFor' AND owner.object =
+  CASE WHEN f.predicate = '$isMemberOf' AND f.subject NOT LIKE 'us-%'
+    THEN f.subject ELSE f.object END
+LEFT JOIN users u ON u.id = f.created_by
+WHERE f.predicate IN ('$isMemberOf', '$isHostOf', '$canAccess', '$canRead',
+  '$canRefine', '$canReferTo')
+AND f.created_by <> COALESCE(owner.created_by, owner.subject)
+ORDER BY f.created_at;
+SQL
+```
+
+These are only candidates: grants by legitimate hosts, such as admins who invite people,
+are listed too. Let the user decide which ones are wrong. The owner of a record often
+cannot delete them with `Fact.deleteAll`, because that also needs rights on the group in
+the subject. Back up the database, delete the rows by `id` with SQL
+(`DELETE FROM facts WHERE id IN (...)`), and restart the server, which caches permissions.
+
+This does not show which content was changed without permission.
 
 ## Errors
 
