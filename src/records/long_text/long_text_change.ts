@@ -1,3 +1,5 @@
+// changesets is bundled into all builds, see webpack.config.js
+// eslint-disable-next-line import/no-extraneous-dependencies
 import { Changeset } from 'changesets';
 import { diff_match_patch as DiffMatchPatch } from 'diff_match_patch';
 
