@@ -1,0 +1,41 @@
+name: Getting Started Guide
+
+# Follows docs/content/docs/getting-started.mdx step by step, see
+# bin/verify-getting-started.mjs. Keep the guide, the script and this workflow in sync.
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs: {}
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main, develop ]
+  # The guide installs the latest Vite, React and LinkedRecords packages, so it can
+  # break without a change in this repository.
+  schedule:
+    - cron: '17 5 * * *'
+
+jobs:
+  verify-guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-node-deps
+
+      # Pushes and pull requests: verify the server code of this commit. The image gets
+      # the name used in docker-compose.yml, so that Docker Compose does not pull it.
+      - name: Build LinkedRecords image
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: docker build -t ghcr.io/wolfoo2931/linkedrecords:latest .
+      - name: Follow the guide using this commit
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: npm run verify:getting-started
+
+      # Scheduled and manual runs: verify what readers get today.
+      - name: Follow the guide using the published image
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npm run verify:getting-started -- --published

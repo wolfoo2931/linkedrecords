@@ -513,6 +513,11 @@ const result = await client.Record.createAll({
 - `specs.wdio/tinytodo/` - Complete example app
 - Tests simulate multiple users, team membership, permissions
 
+### Getting Started Guide
+- Run with `npm run verify:getting-started` (needs Docker and Chrome, and ports 5432 and 6543 free)
+- `bin/verify-getting-started.mjs` follows `docs/content/docs/getting-started.mdx` in a real browser; `.github/workflows/getting-started.yml` runs it on pull requests and daily
+- **Keep them in sync:** when you change the guide, the script or the workflow, check that the script still performs every step and checks every behavior the guide describes. The script reads commands and code from the guide and fails when code blocks are added, removed or moved, but it does not notice changes in the text.
+
 ## Debugging Tips
 
 1. **Check facts table** - Query PostgreSQL to see authorization state

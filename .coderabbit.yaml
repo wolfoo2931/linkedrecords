@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  path_instructions:
+    - path: docs/content/docs/getting-started.mdx
+      instructions: |
+        This guide is executed by bin/verify-getting-started.mjs, which
+        .github/workflows/getting-started.yml runs. Verify that the guide, the script
+        and the workflow are still in sync:
+        - Every code block of the guide has an entry in STEPS, in the same order.
+        - Every behavior the text promises (login, persistence, separate todos per user,
+          archiving, sharing, permission limits, ...) is covered by a check in the script.
+          The script does not notice text changes, so point out promises that were added,
+          changed or removed without adapting the checks.
+        - Prerequisites, ports, URLs and log messages named in the text match what the
+          script and the workflow use.
+    - path: bin/verify-getting-started.mjs
+      instructions: |
+        This script must do what docs/content/docs/getting-started.mdx tells the reader,
+        and nothing the guide does not mention. Verify that they are still in sync. Point
+        out workarounds which hide a problem that readers of the guide would run into,
+        commands or code repeated here instead of read from the guide, and removed checks
+        for behavior the guide still describes.
+    - path: .github/workflows/getting-started.yml
+      instructions: |
+        This workflow verifies docs/content/docs/getting-started.mdx by running
+        bin/verify-getting-started.mjs. Verify that it still runs the whole guide, on
+        pull requests against the code of the pull request and on the schedule against
+        the published Docker image, and that it adds no setup which readers of the guide
+        are not told about.
+    - path: docker-compose.yml
+      instructions: |
+        Readers of docs/content/docs/getting-started.mdx download and start this file.
+        Verify that the port, the test accounts and the commands in the guide still match.
