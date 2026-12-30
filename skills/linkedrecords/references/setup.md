@@ -64,6 +64,8 @@ npm install @linkedrecords/react @linkedrecords/browser
 - **`ERESOLVE`:** `@linkedrecords/react` 0.7.0 and older do not accept
   `@linkedrecords/browser` 0.5. Use 0.7.1 or newer.
 - **Without React:** install only `@linkedrecords/browser`.
+- **Collaborative text editor:** `@linkedrecords/codemirror` connects CodeMirror 6 to a
+  long text. See "Collaborative text" in `references/api.md`.
 
 ## Login
 

@@ -136,8 +136,81 @@ const { docNotes } = await lr.Record.findAll({
 
 ## Integration with Text Editors
 
-Long Text Records work well with text editor libraries. Here's a conceptual
-example:
+### CodeMirror
+
+[`@linkedrecords/codemirror`](https://github.com/wolfoo2931/linkedrecords-codemirror)
+connects a [CodeMirror 6](https://codemirror.net) editor to a Long Text Record.
+Edits in the editor are saved to the record, and changes made by other users
+appear in the editor while they type.
+
+```bash
+npm install @linkedrecords/codemirror @linkedrecords/browser @codemirror/state @codemirror/view codemirror
+```
+
+Create the editor with the current text of the record, then call `bind`:
+
+```tsx
+import { useEffect, useRef } from 'react';
+import { EditorView, basicSetup } from 'codemirror';
+import { bind } from '@linkedrecords/codemirror';
+import { useLinkedRecords } from '@linkedrecords/react';
+import type { LongTextRecord } from '@linkedrecords/browser';
+
+export function TextEditor({ recordId }: { recordId: string }) {
+  const { lr } = useLinkedRecords();
+  const parent = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let closed = false;
+    let close = () => {};
+
+    (async () => {
+      const record = await lr.Record.find(recordId) as LongTextRecord | undefined;
+      const doc = await record?.getValue();
+      if (!record || doc === undefined || closed) return;
+
+      const view = new EditorView({
+        parent: parent.current!,
+        doc,
+        extensions: [basicSetup],
+      });
+      const unbind = bind(view, record);
+
+      close = () => {
+        unbind();
+        view.destroy();
+      };
+    })();
+
+    return () => {
+      closed = true;
+      close();
+    };
+  }, [lr, recordId]);
+
+  return <div ref={parent} />;
+}
+```
+
+`bind` returns a function that stops the sync. Call it before you destroy the
+editor. Undo only reverts the user's own changes, and the selection stays at the
+same text when other users type.
+
+- The cursors of other users are not shown.
+- `lr.Record.find` returns the same record object each time you call it with the
+  same ID. If you show two editors for the same record on one page, load the
+  record for the second editor with `lr.Record.find(recordId, true)`, which
+  creates a new object.
+- Text with Windows line endings (`\r\n`) cannot be edited by default. Replace
+  them with `\n` before you create the record.
+
+The [package documentation](https://wolfoo2931.github.io/linkedrecords-codemirror/)
+has live demos and covers read-only editors and reacting to changes.
+
+### Other Editors
+
+For other editors, subscribe to the record and write changes back with `set()`.
+Here's a conceptual example:
 
 ```tsx
 function CollaborativeEditor({ recordId }) {
