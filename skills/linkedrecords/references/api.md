@@ -105,6 +105,76 @@ yourself. See the person records in `collaboration.md`.
 
 ## Collaborative text
 
+Two options: a CodeMirror editor for documents, notes, Markdown, and code, or a plain
+`<textarea>` for short texts. Do not write your own CodeMirror integration.
+
+### CodeMirror
+
+`@linkedrecords/codemirror` keeps a CodeMirror 6 editor and a long text in sync. It
+keeps the selection in place when others type, and undo reverts only the user's own
+changes.
+
+```bash
+npm install @linkedrecords/codemirror @linkedrecords/browser @codemirror/state @codemirror/view codemirror
+```
+
+```tsx
+import { useEffect, useRef } from 'react';
+import { EditorView, basicSetup } from 'codemirror';
+import { bind } from '@linkedrecords/codemirror';
+import { useLinkedRecords } from '@linkedrecords/react';
+import type { LongTextRecord } from '@linkedrecords/browser';
+
+export function TextEditor({ recordId }: { recordId: string }) {
+  const { lr } = useLinkedRecords();
+  const parent = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let closed = false;
+    let close = () => {};
+
+    (async () => {
+      const record = await lr.Record.find(recordId) as LongTextRecord | undefined;
+      const doc = await record?.getValue();
+      if (!record || doc === undefined || closed) return;
+
+      const view = new EditorView({
+        parent: parent.current!,
+        doc,
+        extensions: [basicSetup],
+      });
+      const unbind = bind(view, record);
+
+      close = () => {
+        unbind();
+        view.destroy();
+      };
+    })();
+
+    return () => {
+      closed = true;
+      close();
+    };
+  }, [lr, recordId]);
+
+  return <div ref={parent} />;
+}
+```
+
+- Create the editor with the text from `getValue()`, and call the function returned by
+  `bind` before `view.destroy()`.
+- For users with `$canRead` only, add `EditorState.readOnly.of(true)` and
+  `EditorView.editable.of(false)` to the extensions (`EditorState` is in
+  `@codemirror/state`). They still see live changes.
+- Two editors for the same record on one page need separate handles. Load the second
+  one with `lr.Record.find(id, true)`, because `find` caches handles.
+- Replace `\r\n` with `\n` before creating the record. Otherwise edits cannot be saved.
+- The cursors of other people are not shown.
+- `bind(view, record, { onLocalChange, onRemoteChange })` reports changes. More:
+  https://wolfoo2931.github.io/linkedrecords-codemirror/
+
+### Textarea
+
 `set` on a long text sends only the difference, and the server merges changes that
 people make at the same time.
 

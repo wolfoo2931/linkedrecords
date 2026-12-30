@@ -6,7 +6,7 @@
 
 - **Repository:** https://github.com/wolfoo2931/linkedrecords
 - **License:** MIT
-- **npm packages:** `@linkedrecords/browser` (core SDK), `@linkedrecords/react` (React hooks, separate repo)
+- **npm packages:** `@linkedrecords/browser` (core SDK), `@linkedrecords/react` (React hooks, separate repo), `@linkedrecords/codemirror` (CodeMirror 6 binding for long text records, separate repo)
 - **Author:** Oliver Wolf
 
 > **Naming note:** The core data concept is called **Record**; it was formerly
