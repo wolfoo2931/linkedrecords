@@ -1,6 +1,6 @@
 ---
 name: linkedrecords
-description: Build web apps with login, saved data, sharing, team permissions, and real-time collaboration without writing a backend. Uses LinkedRecords, an open source backend that a React or plain JavaScript frontend talks to directly. Use when the user wants a multi-user or collaborative app (todo lists, project management, shared documents, wikis, CRMs), needs sharing by email, organizations, teams, roles, guests, comments, or live updates, wants an alternative to Firebase or Supabase without security rules or row-level security policies, or when the code imports @linkedrecords/browser or @linkedrecords/react.
+description: Build web apps with login, saved data, sharing, team permissions, and real-time collaboration without writing a backend. Uses LinkedRecords, an open source backend that a React or plain JavaScript frontend talks to directly. Use when the user wants a multi-user or collaborative app (todo lists, project management, shared documents, wikis, CRMs), needs sharing by email, organizations, teams, roles, guests, comments, or live updates, wants an alternative to Firebase or Supabase without security rules or row-level security policies, or when the code imports @linkedrecords/browser, @linkedrecords/react, or @linkedrecords/codemirror.
 license: MIT
 ---
 
@@ -30,7 +30,8 @@ schema, or a policy file. The app consists of a frontend only.
 Read the ones the task needs before writing code:
 
 - `references/setup.md`: install, local server, login, production, errors
-- `references/api.md`: SDK methods, React hooks, text editing, files
+- `references/api.md`: SDK methods, React hooks, collaborative text editing
+  (CodeMirror or textarea), files
 - `references/queries.md`: query patterns, states, filtering
 - `references/collaboration.md`: tested blueprints for shared documents,
   organizations, roles, guests, comments, and assignment. **Read this for anything

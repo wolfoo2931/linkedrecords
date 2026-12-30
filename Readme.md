@@ -6,7 +6,7 @@
 LinkedRecords is a Backend-as-a-Service you can connect to directly from your single-page application - no backend code required. Authorization is built into the data model, and real-time collaboration (CRDT/OT) works out of the box.
 
 - **Documentation:** [linkedrecords.com](https://linkedrecords.com) · [Getting Started Guide](https://linkedrecords.com/getting-started)
-- **SDKs on npm:** [`@linkedrecords/browser`](https://www.npmjs.com/package/@linkedrecords/browser) (core SDK) · [`@linkedrecords/react`](https://www.npmjs.com/package/@linkedrecords/react) (React hooks)
+- **SDKs on npm:** [`@linkedrecords/browser`](https://www.npmjs.com/package/@linkedrecords/browser) (core SDK) · [`@linkedrecords/react`](https://www.npmjs.com/package/@linkedrecords/react) (React hooks) · [`@linkedrecords/codemirror`](https://www.npmjs.com/package/@linkedrecords/codemirror) (collaborative text editor)
 - **License:** [MIT](LICENSE)
 
 [![LinkedRecords Introduction](https://img.youtube.com/vi/qdGSEJaJS78/maxresdefault.jpg)](https://www.youtube.com/watch?v=qdGSEJaJS78)
