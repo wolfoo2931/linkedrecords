@@ -139,30 +139,14 @@ LongTextChange
     return result;
   }
 
-  private async getChangeSince(changeId: string) : Promise<LongTextChange | null> {
+  private async getChangesSince(changeId: string) : Promise<LongTextChange[]> {
     const changes = await this.storage.getRecordChanges(
       this.id,
       this.actorId,
       { minChangeId: changeId },
     );
 
-    if (!changes.length) {
-      return null;
-    }
-
-    let merged: LongTextChange | null = null;
-
-    changes.forEach((change) => {
-      const tmp = LongTextChange.fromString(change.value);
-
-      if (merged) {
-        merged = merged.merge(tmp);
-      } else {
-        merged = tmp;
-      }
-    });
-
-    return merged;
+    return changes.map((change) => LongTextChange.fromString(change.value));
   }
 
   // Applies the changeset which can be based on
@@ -187,16 +171,18 @@ LongTextChange
     const clientChange = changeset;
 
     // the b in the simple one-step diamond problem
-    // the compound changes on the server side which
+    // the changes on the server side which
     // are missing on the client site (the changeset
     // from the client site does not consider this changes)
-    const serverChange = await this.getChangeSince(parentVersion);
+    const serverChanges = await this.getChangesSince(parentVersion);
 
     // the a' in the simple one-step diamond problem
     // this changeset will be applied to the current server sate and send to all clients
     // This works because of the TP1 property of the transformAgainst function
     // see: https://en.wikipedia.org/wiki/Operational_transformation#Convergence_properties
-    const transformedClientChange = clientChange.transformAgainst(serverChange, false).toString();
+    const transformedClientChange = clientChange
+      .transformAgainstAll(serverChanges, false)
+      .toString();
 
     await this.ensureChangeCanBeApplied(transformedClientChange, clientChange);
 
