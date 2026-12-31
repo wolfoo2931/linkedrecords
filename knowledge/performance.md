@@ -29,6 +29,7 @@ scaling behavior are #12 and #13.
 | 12 | Execute compound queries as one SQL statement: `resolveCompoundQueryToIds` currently runs one full query per group, each rebuilding the `auth_nodes`/`auth_facts` CTEs (a 9-group `fetchDocument` computes the user's auth scope 9 times). Emit a single statement with one shared CTE, or materialize the auth scope per request | High | High | All compound reads (~÷ group count on DB work) | Open — a draft existed (shared `auth_nodes`/`auth_facts` CTE + one `UNION ALL` branch per group, tagged `SELECT <i> AS grp, node`; predicate filter unioned over groups is safe because every clause refilters by its own predicate); changes were not retained and verification never completed |
 | 13 | Replace the per-record `CREATE TABLE` for LongText records (`record_storage/psql_with_history`) with shared snapshot/change tables keyed by record id. DDL per create is expensive (catalog locks/bloat, autovacuum churn); thousands of tables also break the `information_schema` quota scan and vacuum/backup performance | High | High | Record creation, quota path, cluster health | Open |
 | 14 | Pagination / result limits for queries: `findAll`-style queries return the *entire* matching set (`fetchDocuments` loads every visible document — values, readTokens, client-side record instantiation). For users with large partitions this linear result-set cost eventually dominates regardless of index tuning, and it is the remaining reason read latency grows with per-user data at all | High (API change) | High at scale (bounds the per-user growth axis) | Users with thousands of visible records; caps response size, marshalling, and JWT signing per request | Open |
+| 15 | Filter group records by id in access checks: in `selectSubjectsInAnyGroup`, the second `UNION ALL` leg (`SELECT subject … WHERE predicate='$isMemberOf' AND object IN (groups)`) ignores `attributeId`, so a check for one record reads every member of all the user's groups. Add `AND subject='<attributeId>'` when `attributeId` is given | Trivial | High for users with many group records | `Fact.hasAccess` (record read/write, fact authorization). Synthetic PGlite 16.4 microbenchmark, 2026-12-31, on 5207bf7 (user in 20 groups of 500 records + 50 users, 30 runs, median): 22 ms → 1.3–1.7 ms. Not yet measured in the load test | Done |
 
 ## Load-test harness (wall clock only, chart semantics unchanged)
 
@@ -57,3 +58,23 @@ scaling behavior are #12 and #13.
   fact-box placement for a whole batch via connected components in memory.
   High effort; only worth it if the connecting-composition path shows up in
   profiles.
+
+## Evaluated: splitting `$isMemberOf` (2026-12-31)
+
+Would it be faster to disallow records as subjects of `$isMemberOf`, or to use
+a separate predicate for them? Same synthetic benchmark as server item 15,
+median ms:
+
+| Variant | Check one record | List (10,000 records) |
+|---|---|---|
+| Current | 22 | 35 |
+| Current + item 15 | 1.3–1.7 | not affected |
+| Separate predicate for records | 19 | 31 |
+| Separate predicate + item 15 | 1.3–2.6 | not affected |
+| Users only, `[group, '$canAccess', record]` instead | 0.7 | 29 |
+
+Conclusion: not worth doing for performance. Item 15 gets most of the gain for
+access checks without a change to the model. A separate predicate would still
+make the model clearer: the `predicate <> '$isMemberOf' OR subject = user`
+guard in the authorization SQL exists only because one predicate has two
+meanings. The benchmark covers the authorization SQL, not whole requests.

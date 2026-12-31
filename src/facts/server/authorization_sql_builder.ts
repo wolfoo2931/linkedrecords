@@ -72,6 +72,9 @@ export default class AuthorizationSqlBuilder {
 
       const allDirectAccessibleNode = allDirectAccessibleNodeMembers + (attributeId ? ` AND object='${EnsureIsValid.object(attributeId)}'` : '');
 
+      // Without this filter, checking the access to one record reads all members of all groups.
+      const groupMemberFilter = attributeId ? `AND subject='${EnsureIsValid.subject(attributeId)}'` : '';
+
       groupSubSelect.push(`
         (WITH
           direct_accessible_nodes AS (${allDirectAccessibleNode}),
@@ -83,6 +86,7 @@ export default class AuthorizationSqlBuilder {
           FROM facts
           WHERE predicate='$isMemberOf'
           AND fact_box_id IN (${factScope.factBoxIds.map(EnsureIsValid.factBoxId).join(',')})
+          ${groupMemberFilter}
           AND object IN (SELECT node FROM direct_accessible_node_members))
       `);
     }
