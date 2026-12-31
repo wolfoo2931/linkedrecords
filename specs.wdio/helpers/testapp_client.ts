@@ -39,3 +39,9 @@ export async function insertQuotaEvent(
     throw new Error(`insertQuotaEvent failed: ${res.status} ${await res.text()}`);
   }
 }
+
+export async function getCachedTerms(): Promise<string[]> {
+  const res = await fetch(`${BASE}/getCachedTerms`);
+  const { terms } = await res.json() as { terms: string[] };
+  return terms;
+}

@@ -1,6 +1,7 @@
 import http from 'http';
 import createServer from '../../src/server/routes';
 import { getPool } from '../../lib/pg-log';
+import cache from '../../src/server/cache';
 
 createServer({ transportDriver: http }).then((server) => {
   server.listen(process.env['PORT'] || 3000, 'localhost');
@@ -48,6 +49,10 @@ http.createServer(async (req, res) => {
     );
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ count: result.rows.length }));
+    return;
+  } else if (req.url === '/getCachedTerms') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ terms: cache.get('terms') || [] }));
     return;
   }
 

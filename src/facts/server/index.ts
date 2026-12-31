@@ -754,7 +754,6 @@ export default class Fact {
 
     if (this.predicate === '$isATermFor') {
       const dbRows = await pool.query('SELECT subject FROM facts WHERE subject=$1 OR object=$1 OR subject=$2', [this.subject, this.object]);
-      cache.invalidate('terms');
 
       if (!dbRows.rows.length) {
         if (!userid) {
@@ -768,6 +767,13 @@ export default class Fact {
           '$isAccountableFor',
           userid,
         ]);
+      }
+
+      // Apps declare their terms again on every start, so keep the cache if it
+      // knows the term already. This has to happen after the insert, otherwise
+      // a request in between could cache the terms without the new one.
+      if (!dbRows.rows.length || !cache.get('terms')?.includes(this.subject)) {
+        cache.invalidate('terms');
       }
 
       return;
