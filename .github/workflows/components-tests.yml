@@ -53,3 +53,18 @@ jobs:
           AUTH_COOKIE_SIGNING_SECRET: somesigningsecret
         run: |
           npm test
+
+  component-tests-pglite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-node-deps
+      - name: Components Tests (PGlite)
+        env:
+          USE_PGLITE: 'true'
+          COOKIE_DOMAIN: localhost
+          FRONTEND_BASE_URL: http://localhost:3001
+          SERVER_BASE_URL: http://localhost:6543
+          AUTH_CLIENT_SECRET: unused
+          AUTH_COOKIE_SIGNING_SECRET: somesigningsecret
+        run: npm test
