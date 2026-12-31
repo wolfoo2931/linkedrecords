@@ -39,3 +39,9 @@ export async function insertQuotaEvent(
     throw new Error(`insertQuotaEvent failed: ${res.status} ${await res.text()}`);
   }
 }
+
+export async function getDuplicateFactBoxAssignmentCount(): Promise<number> {
+  const res = await fetch(`${BASE}/getDuplicateFactBoxAssignmentCount`);
+  const { count } = await res.json() as { count: number };
+  return count;
+}

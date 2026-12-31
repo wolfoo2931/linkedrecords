@@ -7,6 +7,7 @@ import chai, { expect } from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import assert from 'assert';
 import Session from '../helpers/session';
+import { getDuplicateFactBoxAssignmentCount } from '../helpers/testapp_client';
 import {
   expectFactToExists,
   expectFactToNotExists,
@@ -74,6 +75,21 @@ describe('authorization', () => {
   beforeEach(Session.truncateDB);
   afterEach(Session.afterEach);
   after(Session.deleteBrowsers);
+
+  it('assigns a user to a fact box only once', async () => {
+    const [aquaman, nemo] = await Session.getTwoSessions();
+    const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+    const team = await aquaman.Record.createKeyValue({ name: 'Fish Team' });
+
+    if (!nemoId || !team.id) throw new Error('Test setup failed');
+
+    await aquaman.Fact.createAll([[nemoId, '$canRead', team.id]]);
+    await aquaman.Fact.createAll([[nemoId, '$isMemberOf', team.id]]);
+    await aquaman.Fact.createAll([[nemoId, '$isHostOf', team.id]]);
+
+    expect(await getDuplicateFactBoxAssignmentCount()).to.eq(0);
+    expect(await (await nemo.Record.find(team.id))?.getValue()).to.deep.eq({ name: 'Fish Team' });
+  });
 
   it('does not allow to read attributes create by other users', async () => {
     const [client1, client2] = await Session.getTwoSessions();

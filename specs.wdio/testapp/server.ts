@@ -20,6 +20,11 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ count: parseInt(result.rows[0].count, 10) }));
     return;
+  } else if (req.url === '/getDuplicateFactBoxAssignmentCount') {
+    const result = await (await getPool()).query('SELECT count(*) - count(DISTINCT (fact_box_id, user_id)) as count FROM users_fact_boxes;');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ count: parseInt(result.rows[0].count, 10) }));
+    return;
   } else if (req.url === '/insertQuotaEvent') {
     const chunks: Buffer[] = [];
 

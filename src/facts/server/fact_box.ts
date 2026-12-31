@@ -228,13 +228,14 @@ export default class FactBox {
   ) {
     const pool = new PgPoolWithLog(logger);
 
-    if (await pool.findAny('SELECT * FROM users_fact_boxes WHERE fact_box_id=$1 AND fact_box_id=$2', [factBox.id, internalUserId])) {
+    if (await pool.findAny('SELECT * FROM users_fact_boxes WHERE fact_box_id=$1 AND user_id=$2', [factBox.id, internalUserId])) {
       return;
     }
 
-    cache.invalidate(`factScopeByUser/${internalUserId}`);
-
     await pool.query('INSERT INTO users_fact_boxes (fact_box_id, user_id) VALUES ($1, $2)', [factBox.id, internalUserId]);
+
+    // After the insert, otherwise a request in between could cache the old scope.
+    cache.invalidate(`factScopeByUser/${internalUserId}`);
   }
 
   private static async moveUserGraphToNewFactBox(
