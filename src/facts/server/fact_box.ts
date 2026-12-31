@@ -229,6 +229,8 @@ export default class FactBox {
     const pool = new PgPoolWithLog(logger);
 
     if (await pool.findAny('SELECT * FROM users_fact_boxes WHERE fact_box_id=$1 AND user_id=$2', [factBox.id, internalUserId])) {
+      // A request which overlapped with the first assignment could have cached the old scope.
+      cache.invalidate(`factScopeByUser/${internalUserId}`);
       return;
     }
 

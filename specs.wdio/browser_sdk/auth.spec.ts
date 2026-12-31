@@ -83,9 +83,10 @@ describe('authorization', () => {
 
     if (!nemoId || !team.id) throw new Error('Test setup failed');
 
-    await aquaman.Fact.createAll([[nemoId, '$canRead', team.id]]);
-    await aquaman.Fact.createAll([[nemoId, '$isMemberOf', team.id]]);
-    await aquaman.Fact.createAll([[nemoId, '$isHostOf', team.id]]);
+    // createAll returns an empty array if the server rejects the facts
+    expect(await aquaman.Fact.createAll([[nemoId, '$canRead', team.id]])).to.have.lengthOf(1);
+    expect(await aquaman.Fact.createAll([[nemoId, '$isMemberOf', team.id]])).to.have.lengthOf(1);
+    expect(await aquaman.Fact.createAll([[nemoId, '$isHostOf', team.id]])).to.have.lengthOf(1);
 
     expect(await getDuplicateFactBoxAssignmentCount()).to.eq(0);
     expect(await (await nemo.Record.find(team.id))?.getValue()).to.deep.eq({ name: 'Fish Team' });
