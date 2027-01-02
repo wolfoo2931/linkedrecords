@@ -151,6 +151,12 @@ export default class Fact {
       CREATE TABLE IF NOT EXISTS users_fact_boxes (fact_box_id int, user_id int);
       CREATE INDEX IF NOT EXISTS idx_users_fact_boxes_fact_box_id ON users_fact_boxes (fact_box_id);
       CREATE INDEX IF NOT EXISTS idx_users_fact_boxes_user_id ON users_fact_boxes (user_id);
+      -- earlier versions assigned users to the same fact box again and again
+      DELETE FROM users_fact_boxes WHERE ctid IN (
+        SELECT ctid FROM (
+          SELECT ctid, row_number() OVER (PARTITION BY fact_box_id, user_id ORDER BY ctid) AS n FROM users_fact_boxes
+        ) AS assignments WHERE n > 1
+      );
       ALTER TABLE users DROP CONSTRAINT IF EXISTS users_id_unique;
       ALTER TABLE users ADD CONSTRAINT users_id_unique UNIQUE (id);
 

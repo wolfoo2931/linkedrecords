@@ -11,6 +11,8 @@ import EnsureIsValid from '../../../../lib/utils/sql_values';
 import { RecordSnapshot, RecordChangeCriteria, RecordValue } from '../types';
 import chunk from '../../../../lib/utils/chunk_array';
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 function getUuidByRecordId(recordId: string) {
   const parts = recordId.split('-');
 
@@ -45,9 +47,14 @@ export default class AttributeStorage implements IsRecordStorage {
 
     const sizes = await Promise.all(attrTables.map(async (tableName) => {
       const [prefix] = tableName.split('_');
-      const filteredNodes = nodes.filter((n) => n.startsWith(`${prefix}-`));
+      // A user can be accountable for any id, also for one which is not a valid
+      // UUID. No record can have such an id, but it would break the query.
+      const uuids = nodes
+        .filter((n) => n.startsWith(`${prefix}-`))
+        .map((n) => n.slice(`${prefix}-`.length))
+        .filter((id) => uuidRegex.test(id));
 
-      if (!filteredNodes.length) {
+      if (!uuids.length) {
         return 0;
       }
 
@@ -58,8 +65,7 @@ export default class AttributeStorage implements IsRecordStorage {
           END
         )
         FROM ${tableName}
-        WHERE ('${prefix}' || '-' || id)
-        IN (${filteredNodes.filter((n) => n.startsWith(`${prefix}-`)).map((n) => `'${n}'`).join(',')});`);
+        WHERE id = ANY($1::uuid[]);`, [uuids]);
 
       if (!result?.rows[0]) {
         throw new Error('There was a problem getting the size of all accountable records');

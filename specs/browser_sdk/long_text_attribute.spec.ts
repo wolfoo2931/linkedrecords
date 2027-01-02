@@ -17,6 +17,18 @@ async function applyChangesOnAttribute(attribute: LongTextAttribute, changes: Lo
   });
 }
 
+// set() replaces the whole text, including changes of other clients which have
+// arrived already. So the new value has to be based on the current one, otherwise
+// the result depends on how fast the changes of the other client arrive.
+async function appendWithSet(attribute: LongTextAttribute, characters: string[]) {
+  for (let i = 0; i < characters.length; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const value = await attribute.getValue();
+    // eslint-disable-next-line no-await-in-loop
+    await attribute.set(value!.replace('</p>', `${characters[i]}</p>`));
+  }
+}
+
 describe('Long Text Attributes', () => {
   beforeEach(truncateDB);
   afterEach(cleanupClients);
@@ -46,29 +58,26 @@ describe('Long Text Attributes', () => {
       const [clientA] = await createClient();
       const [clientB] = await createClient();
 
-      const attributeClientA = await clientA.Record.create('longText', '<p>text</p>');
+      const attributeClientA = await clientA.Record.create('longText', '<p>text</p>') as LongTextAttribute;
 
       if (!attributeClientA.id) throw Error('Attribute should have an id. Something went wrong when creating it!');
 
-      const attributeClientB = await clientB.Record.find(attributeClientA.id);
+      const attributeClientB = await clientB.Record.find(attributeClientA.id) as LongTextAttribute;
 
-      await attributeClientA.set('<p>texta</p>');
-      await attributeClientA.set('<p>textab</p>');
-      await attributeClientA.set('<p>textabc</p>');
+      await Promise.all([
+        appendWithSet(attributeClientA, ['a', 'b', 'c']),
+        appendWithSet(attributeClientB, ['1', '2', '3']),
+      ]);
 
-      await attributeClientB!.set('<p>text1</p>');
-      await attributeClientB!.set('<p>text12</p>');
-      await attributeClientB!.set('<p>text123</p>');
-
-      await waitFor(async () => (await attributeClientA.getValue()).length === 17);
-      await waitFor(async () => (await attributeClientB!.getValue()).length === 17);
+      await waitFor(async () => (await attributeClientA.getValue())!.length === 17);
+      await waitFor(async () => (await attributeClientB.getValue())!.length === 17);
 
       const convergedValueClientA = await attributeClientA.getValue();
-      const convergedValueClientB = await attributeClientB!.getValue();
+      const convergedValueClientB = await attributeClientB.getValue();
 
       expect(convergedValueClientA).to.equal(convergedValueClientB);
       expect(convergedValueClientB).to.match(/<p>text[abc123]{6}<\/p>/);
-      expect(convergedValueClientA.length).to.equal(17);
+      expect(convergedValueClientA!.length).to.equal(17);
     });
   });
 

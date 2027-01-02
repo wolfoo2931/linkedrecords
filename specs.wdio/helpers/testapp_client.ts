@@ -45,3 +45,9 @@ export async function getCachedTerms(): Promise<string[]> {
   const { terms } = await res.json() as { terms: string[] };
   return terms;
 }
+
+export async function getDuplicateFactBoxAssignmentCount(): Promise<number> {
+  const res = await fetch(`${BASE}/getDuplicateFactBoxAssignmentCount`);
+  const { count } = await res.json() as { count: number };
+  return count;
+}

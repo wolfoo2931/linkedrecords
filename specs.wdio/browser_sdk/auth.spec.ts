@@ -7,7 +7,7 @@ import chai, { expect } from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import assert from 'assert';
 import Session from '../helpers/session';
-import { getCachedTerms } from '../helpers/testapp_client';
+import { getCachedTerms, getDuplicateFactBoxAssignmentCount } from '../helpers/testapp_client';
 import {
   expectFactToExists,
   expectFactToNotExists,
@@ -94,6 +94,22 @@ describe('authorization', () => {
 
     const { seahorses } = await client.Record.findAll({ seahorses: [['$it', 'isA', 'Seahorse']] });
     expect(seahorses.length).to.eq(1);
+  });
+
+  it('assigns a user to a fact box only once', async () => {
+    const [aquaman, nemo] = await Session.getTwoSessions();
+    const nemoId = await aquaman.getUserIdByEmail(nemo.email);
+    const team = await aquaman.Record.createKeyValue({ name: 'Fish Team' });
+
+    if (!nemoId || !team.id) throw new Error('Test setup failed');
+
+    // createAll returns an empty array if the server rejects the facts
+    expect(await aquaman.Fact.createAll([[nemoId, '$canRead', team.id]])).to.have.lengthOf(1);
+    expect(await aquaman.Fact.createAll([[nemoId, '$isMemberOf', team.id]])).to.have.lengthOf(1);
+    expect(await aquaman.Fact.createAll([[nemoId, '$isHostOf', team.id]])).to.have.lengthOf(1);
+
+    expect(await getDuplicateFactBoxAssignmentCount()).to.eq(0);
+    expect(await (await nemo.Record.find(team.id))?.getValue()).to.deep.eq({ name: 'Fish Team' });
   });
 
   it('does not allow to read attributes create by other users', async () => {
