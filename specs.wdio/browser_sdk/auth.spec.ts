@@ -7,7 +7,7 @@ import chai, { expect } from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import assert from 'assert';
 import Session from '../helpers/session';
-import { getDuplicateFactBoxAssignmentCount } from '../helpers/testapp_client';
+import { getCachedTerms, getDuplicateFactBoxAssignmentCount } from '../helpers/testapp_client';
 import {
   expectFactToExists,
   expectFactToNotExists,
@@ -75,6 +75,26 @@ describe('authorization', () => {
   beforeEach(Session.truncateDB);
   afterEach(Session.afterEach);
   after(Session.deleteBrowsers);
+
+  it('keeps the cached terms when a term is declared again, but not when it is new', async () => {
+    const client = await Session.getOneSession();
+
+    await client.Fact.createAll([['Lobster', '$isATermFor', 'a sea animal']]);
+    await client.Record.createKeyValue({ name: 'Larry' }, [['$it', 'isA', 'Lobster']]);
+
+    const { lobsters } = await client.Record.findAll({ lobsters: [['$it', 'isA', 'Lobster']] });
+    expect(lobsters.length).to.eq(1);
+    expect(await getCachedTerms()).to.include('Lobster');
+
+    await client.Fact.createAll([['Lobster', '$isATermFor', 'a sea animal']]);
+    expect(await getCachedTerms()).to.include('Lobster');
+
+    await client.Fact.createAll([['Seahorse', '$isATermFor', 'a small fish']]);
+    await client.Record.createKeyValue({ name: 'Sheldon' }, [['$it', 'isA', 'Seahorse']]);
+
+    const { seahorses } = await client.Record.findAll({ seahorses: [['$it', 'isA', 'Seahorse']] });
+    expect(seahorses.length).to.eq(1);
+  });
 
   it('assigns a user to a fact box only once', async () => {
     const [aquaman, nemo] = await Session.getTwoSessions();
