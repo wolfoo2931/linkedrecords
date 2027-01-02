@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import Session from '../helpers/session';
-import { insertQuotaEvent } from '../helpers/testapp_client';
+import { insertQuotaEvent, queryFactCount } from '../helpers/testapp_client';
 
 const mb = 1048576;
 
@@ -27,6 +27,23 @@ describe('quota', () => {
 
     expect(quota.totalStorageAvailable).to.be.eq(1 * mb);
     expect(quota.remainingStorageAvailable).to.be.at.most(quota.totalStorageAvailable);
+  });
+
+  it('ignores ids which can not belong to a record when calculating the used storage', async () => {
+    const client = await Session.getOneSession();
+    const { usedStorage: before } = await client.getQuota();
+
+    await client.Record.createKeyValue({ x: 'x'.repeat(1024) });
+    const { usedStorage: withRecord } = await client.getQuota();
+
+    expect(withRecord).to.be.at.least(before + 1024);
+
+    const invalidId = 'kv-not-a-uuid';
+    await client.Fact.createAll([[await client.getActorId(), '$isAccountableFor', invalidId]]);
+    expect(await queryFactCount(await client.getActorId(), '$isAccountableFor', invalidId)).to.eq(1);
+
+    const { usedStorage: withInvalidId } = await client.getQuota();
+    expect(withInvalidId).to.eq(withRecord);
   });
 
   it('is possible to assign a quota to a non user node', async () => {
