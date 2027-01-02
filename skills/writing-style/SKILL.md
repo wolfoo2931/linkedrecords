@@ -1,10 +1,27 @@
-# Writing style guide
+---
+name: writing-style
+description: Writing rules for clear, correct prose that does not sound AI generated. Use whenever you write or edit text that a person will read, such as documentation, articles, READMEs, code comments, commit messages, pull request descriptions, UI text, and replies in the chat. Also use when the user asks to review, simplify, or reword a text.
+license: MIT
+metadata:
+  internal: true
+---
 
-For the docs, the whitepaper, and the drafts. The goal is text that is clear,
-correct, and does not sound AI generated.
+# Writing style
 
-This guide grows as we edit. Add a rule when a correction would apply to other
-texts too, and include the real before and after.
+The goal is text that is clear, correct, and does not sound AI generated.
+
+Apply these rules to all text you write for people: documentation, articles,
+code comments, commit messages, pull request descriptions, UI text, and your
+replies to the user in the chat. Go through the checklist at the end before you
+save a text or send a reply. Do not mention the rules or the checklist in the
+reply unless the user asks about them.
+
+Do not change quotes, code, or command output to fit these rules.
+
+This guide grows with use. When the user corrects your wording and the
+correction would apply to other texts too, add a rule to this file and include
+the real before and after. The examples come from the LinkedRecords
+documentation, but the rules apply to any project.
 
 ## Avoid AI-sounding phrasing
 

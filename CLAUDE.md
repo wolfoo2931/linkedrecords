@@ -1,5 +1,13 @@
 # LinkedRecords - Developer Guide for Claude
 
+## Writing Style
+
+Apply the writing style skill below to every text you write: docs, code comments,
+commit messages, pull requests, and your replies to the developer in the chat.
+It is imported here so that it is active in every session.
+
+@skills/writing-style/SKILL.md
+
 ## Project Overview
 
 **LinkedRecords** is a Backend-as-a-Service (BaaS) that provides a NoSQL database you can connect to directly from single-page applications - no backend code required.

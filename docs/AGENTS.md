@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Writing style
 
-Before writing or editing prose in `content/` or `drafts/`, read `WRITING_STYLE.md` and follow it. When a correction would apply to other texts too, add it there with the before and after.
+Before writing or editing prose in `content/` or `drafts/`, read `../skills/writing-style/SKILL.md` and follow it. When a correction would apply to other texts too, add it there with the before and after.
 
 ## Getting started guide
 
